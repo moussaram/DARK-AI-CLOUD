@@ -1,0 +1,236 @@
+export type DataSource = 'demo' | 'backend';
+
+export interface ServiceResult<T> {
+  data: T;
+  source: DataSource;
+}
+
+/* ---------- Modèles ---------- */
+export type ModelCategory = 'text' | 'code' | 'image' | 'video';
+// "available" ne doit être renvoyé que par le backend, une fois le modèle réellement déployé.
+export type ModelStatus = 'available' | 'not_connected' | 'planned' | 'maintenance';
+
+export interface AIModel {
+  id: string;
+  name: string;
+  category: ModelCategory;
+  description: string;
+  capabilities: string[];
+  status: ModelStatus;
+  features: string[];
+  useCases: string[];
+  tech: { label: string; value: string }[];
+}
+
+export interface ModelPricing {
+  unit: string; // ex. "crédits"
+  inputPer1kTokens?: number;
+  outputPer1kTokens?: number;
+  perImage?: number;
+  perVideo?: number;
+}
+
+/* ---------- Utilisateur ---------- */
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: 'user' | 'admin';
+  createdAt: string;
+}
+
+/* ---------- API Keys ---------- */
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  // Le secret complet n'est renvoyé par le backend qu'une seule fois, à la création.
+  secret?: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  status: 'active' | 'revoked';
+  isDemo?: boolean;
+}
+
+/* ---------- Portefeuille / transactions ---------- */
+export type TransactionType = 'credit' | 'debit' | 'refund';
+export type TransactionStatus = 'completed' | 'pending' | 'failed';
+
+export interface Transaction {
+  id: string;
+  date: string;
+  type: TransactionType;
+  amount: number;
+  status: TransactionStatus;
+  detail: string;
+}
+
+export interface Wallet {
+  balance: number;
+  pending: number;
+}
+
+/* ---------- Usage ---------- */
+export interface RecentRequest {
+  id: string;
+  date: string;
+  model: string;
+  category: ModelCategory;
+  tokens: number | null;
+  cost: number;
+  status: 'success' | 'error';
+}
+
+export interface UsagePoint {
+  date: string;
+  cost: number;
+  requests: number;
+  tokens: number;
+  images: number;
+  videos: number;
+}
+
+export interface UsageData {
+  series: UsagePoint[];
+  summary: {
+    totalCost: number;
+    totalRequests: number;
+    totalTokens: number;
+    images: number;
+    videos: number;
+    modelsUsed: number;
+  };
+  byModel: { model: string; category: ModelCategory; requests: number }[];
+  byCategory: { category: ModelCategory; value: number }[];
+  monthly: { month: string; cost: number }[];
+}
+
+/* ---------- Générations ---------- */
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatRequest {
+  model: string;
+  messages: ChatMessage[];
+  temperature: number;
+  max_tokens: number;
+}
+
+export interface ChatResponse {
+  content: string;
+}
+
+export interface ImageRequest {
+  model: string;
+  prompt: string;
+  size: string;
+  n: number;
+}
+
+export interface ImageResponse {
+  urls: string[];
+}
+
+export interface VideoRequest {
+  model: string;
+  prompt: string;
+  duration_seconds: number;
+  resolution: string;
+}
+
+export type VideoJobStatus = 'queued' | 'running' | 'completed' | 'failed';
+
+export interface VideoJob {
+  job_id: string;
+  status: VideoJobStatus;
+  url?: string;
+  error?: string;
+}
+
+/* ---------- Administration ---------- */
+export type AccountStatus = 'active' | 'suspended';
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+  balance: number;
+  requests: number;
+  status: AccountStatus;
+}
+
+export type EngineStatus = 'online' | 'offline' | 'loading' | 'error';
+
+export interface InfraSnapshot {
+  engines: { id: string; name: string; status: EngineStatus; detail: string }[];
+  models: { id: string; name: string; engine: string; status: EngineStatus }[];
+  resources: { cpu: number; gpu: number; memory: number; storage: number };
+  queue: { pending: number; running: number };
+  history: { t: string; cpu: number; gpu: number }[];
+}
+
+export type GenerationStatus = 'queued' | 'running' | 'completed' | 'failed';
+
+export interface AdminGeneration {
+  id: string;
+  date: string;
+  user: string;
+  model: string;
+  category: ModelCategory;
+  status: GenerationStatus;
+  durationSeconds: number | null;
+}
+
+export type DownloadStatus = 'none' | 'downloading' | 'completed' | 'failed' | 'cancelled';
+export type DeployStatus = 'not_deployed' | 'deploying' | 'deployed' | 'stopped' | 'error';
+
+export interface ManagedModel {
+  id: string;
+  name: string;
+  hfRepo: string;
+  modelId: string;
+  license: string;
+  category: ModelCategory;
+  weightsFormat: string;
+  engine: string;
+  download: { status: DownloadStatus; progress: number };
+  deploy: DeployStatus;
+}
+
+export type ManagerAction = 'verify' | 'download' | 'cancel' | 'deploy' | 'stop' | 'delete';
+
+export interface AdminModelRecord {
+  id: string;
+  name: string;
+  category: ModelCategory;
+  description: string;
+  sourceId: string;
+  engine: string;
+  enabled: boolean;
+  deploy: DeployStatus;
+}
+
+export interface AdminOverview {
+  users: number;
+  activeUsers: number;
+  models: number;
+  requests: number;
+  revenue: number;
+  resources: { label: string; value: number }[];
+  revenueSeries: { month: string; revenue: number }[];
+  activity: { id: string; date: string; text: string }[];
+}
+
+export interface AdminTransaction extends Transaction {
+  user: string;
+}
+
+export interface PricingEntry {
+  modelId: string;
+  modelName: string;
+  category: ModelCategory;
+  pricing: ModelPricing | null;
+}
