@@ -1,0 +1,19 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+# Poids de modèles et fichiers générés : jamais dans Git
+storage/models/*
+storage/generations/*
+storage/temporary/*
+!storage/*/.gitkeep
+*.safetensors
+*.gguf
+*.bin
+*.ckpt
+*.pt
+*.pth

@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-darkai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-darkai}
+      POSTGRES_DB: ${POSTGRES_DB:-darkai}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-darkai}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-darkai}:${POSTGRES_PASSWORD:-darkai}@postgres:5432/${POSTGRES_DB:-darkai}
+      REDIS_URL: redis://redis:6379/0
+      # Ollama installé sur la machine hôte (Linux : host-gateway ci-dessous).
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      STORAGE_DIR: /srv/storage
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./storage:/srv/storage
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
