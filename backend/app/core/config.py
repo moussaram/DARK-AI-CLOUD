@@ -18,6 +18,17 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     ollama_base_url: str = "http://localhost:11434"
     storage_dir: Path = Path("./storage")
+    frontend_base_url: str = "http://localhost:3000"
+
+    # Sessions et mots de passe
+    session_cookie_name: str = "dak_session"
+    session_ttl_hours: int = 24 * 7
+    password_reset_ttl_minutes: int = 60
+    password_scrypt_log_n: int = 17  # coût scrypt (N = 2**valeur) ; réduit uniquement dans les tests
+
+    # Limitation de débit (requêtes par fenêtre)
+    auth_rate_limit: int = 10
+    auth_rate_window_seconds: int = 600
 
     @field_validator("app_env")
     @classmethod
@@ -35,6 +46,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def cookie_secure(self) -> bool:
+        return self.is_production
 
     @property
     def is_production(self) -> bool:

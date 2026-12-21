@@ -1,0 +1,58 @@
+from fastapi import Depends, Request
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.exceptions import AuthenticationError, PermissionDeniedError
+from app.core.permissions import Role
+from app.core.rate_limit import RateLimitBackend, client_ip, enforce, get_rate_limit_backend
+from app.database.models import ApiKey, User
+from app.database.session import get_db
+from app.services import api_key_service, auth_service
+
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def session_token(request: Request) -> str | None:
+    return request.cookies.get(get_settings().session_cookie_name)
+
+
+def verify_origin(request: Request) -> None:
+    """Protection CSRF : une requête modifiante authentifiée par cookie doit venir d'une origine autorisée."""
+    if request.method not in UNSAFE_METHODS:
+        return
+    origin = request.headers.get("origin")
+    if origin is None or origin not in get_settings().cors_origin_list:
+        raise PermissionDeniedError("Origine non autorisée.", code="origin_not_allowed")
+
+
+def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    token = session_token(request)
+    user = auth_service.get_user_for_session(db, token) if token else None
+    if user is None:
+        raise AuthenticationError("Authentification requise.", code="not_authenticated")
+    verify_origin(request)
+    return user
+
+
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    if user.role != Role.ADMIN.value:
+        raise PermissionDeniedError("Accès réservé aux administrateurs.")
+    return user
+
+
+def auth_rate_limit(request: Request, backend: RateLimitBackend = Depends(get_rate_limit_backend)) -> None:
+    s = get_settings()
+    enforce(backend, f"auth:{request.url.path}:{client_ip(request)}", s.auth_rate_limit, s.auth_rate_window_seconds)
+
+
+def get_api_key_principal(request: Request, db: Session = Depends(get_db),
+                          backend: RateLimitBackend = Depends(get_rate_limit_backend)) -> tuple[ApiKey, User]:
+    """Authentification des clients de l'API publique (/v1/*) par clé « Authorization: Bearer dak_live_… »."""
+    header = request.headers.get("authorization", "")
+    scheme, _, raw = header.partition(" ")
+    if scheme.lower() != "bearer" or not raw:
+        raise AuthenticationError("Clé API manquante.", code="missing_api_key")
+    key, user = api_key_service.authenticate_key(db, raw.strip())
+    if key.rate_limit_per_minute:
+        enforce(backend, f"key:{key.id}", key.rate_limit_per_minute, 60)
+    return key, user
