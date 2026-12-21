@@ -3,6 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import AuthenticationError, PermissionDeniedError
+from app.core.permissions import Scope
+from app.engines.factory import get_engine
 from app.core.permissions import Role
 from app.core.rate_limit import RateLimitBackend, client_ip, enforce, get_rate_limit_backend
 from app.database.models import ApiKey, User
@@ -53,6 +55,17 @@ def get_api_key_principal(request: Request, db: Session = Depends(get_db),
     if scheme.lower() != "bearer" or not raw:
         raise AuthenticationError("Clé API manquante.", code="missing_api_key")
     key, user = api_key_service.authenticate_key(db, raw.strip())
-    if key.rate_limit_per_minute:
-        enforce(backend, f"key:{key.id}", key.rate_limit_per_minute, 60)
+    limit = key.rate_limit_per_minute or get_settings().api_default_rate_limit_per_minute
+    enforce(backend, f"key:{key.id}", limit, 60)
     return key, user
+
+
+def require_inference_key(principal: tuple[ApiKey, User] = Depends(get_api_key_principal)) -> tuple[ApiKey, User]:
+    if Scope.INFERENCE.value not in (principal[0].scopes or []):
+        raise PermissionDeniedError("Cette clé API n'est pas autorisée à appeler les modèles.", code="insufficient_scope")
+    return principal
+
+
+def get_engine_factory():
+    """Injectable : les tests remplacent le moteur réel par un faux."""
+    return get_engine

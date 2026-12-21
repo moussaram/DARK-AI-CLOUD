@@ -6,6 +6,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 import logging
 
+from app.engines.base import EngineError
+
 logger = logging.getLogger(__name__)
 
 
@@ -61,6 +63,11 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(request: Request, exc: AppError):
         return JSONResponse(status_code=exc.status_code, content=error_body(request, exc.message, exc.error_type, exc.code))
+
+    @app.exception_handler(EngineError)
+    async def _engine_error(request: Request, exc: EngineError):
+        return JSONResponse(status_code=exc.status_code,
+                            content=error_body(request, str(exc), "engine_error", exc.code))
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(request: Request, exc: StarletteHTTPException):

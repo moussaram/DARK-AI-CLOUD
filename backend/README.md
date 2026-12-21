@@ -1,6 +1,6 @@
 # DARK AI CLOUD — Backend
 
-API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 (fondations), 2 (authentification, API Keys) et 3 (registre des modèles) écrites. Voir « Validation » ci-dessous.**
+API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 (fondations), 2 (authentification, API Keys) 3 (registre des modèles) et 4 (Code AI / Ollama) écrites. Voir « Validation » ci-dessous.**
 
 ## Déjà présent
 - `GET /health` (liveness) et `GET /health/ready` (PostgreSQL + Redis, 503 si indisponible)
@@ -32,11 +32,18 @@ API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 (fondations), 2
 - Routes admin (rôle `admin`, audit) : `GET /api/v1/admin/engines`, `GET|POST /api/v1/admin/models`, `GET|PATCH|DELETE /api/v1/admin/models/{slug}`, `POST …/versions`, `POST …/versions/{version}/files`. Le format admin diffère de l'ancien type `AdminModelRecord` du frontend : adaptation prévue en Phase 7.
 - Les tarifs par modèle arrivent en Phase 5 (`pricing_rules`).
 
+## Phase 4 — Code AI
+- Interface `InferenceEngine` (`engines/base.py`) ; adaptateur Ollama (`engines/code/ollama.py` : disponibilité, modèles installés, chat, complétion, streaming NDJSON, erreurs normalisées, compteurs de tokens quand fournis). Les routes ne connaissent pas Ollama.
+- API publique OpenAI-compatible, authentifiée par clé API (scope `inference`, limite par clé, 60 req/min par défaut) : `POST /v1/chat/completions`, `POST /v1/completions`, avec `stream: true` (SSE). Image/vidéo : routes non exposées (aucune simulation).
+- Un modèle n'est servi que s'il est publié **et** `available`. `POST /api/v1/admin/models/{slug}/check-health` teste réellement le modèle (moteur joignable, installé, génération d'un token) avant de le passer `available` ; un modèle disponible qui échoue passe `failed`. `GET /api/v1/admin/infrastructure/engines` et `GET /api/v1/admin/engines/{key}/installed` donnent l'état réel.
+- Choix des modèles, installation d'Ollama, exemples : voir [docs/CODE_AI.md](docs/CODE_AI.md). **Aucun modèle n'est téléchargé automatiquement ; je n'ai pas pu tester avec un vrai Ollama** (tests via faux moteur et transport HTTP simulé).
+- Pas encore : facturation/usage (Phase 5), téléchargement/déploiement par le Model Manager (Phase 6).
+
 ## Validation
 Les tests Pytest (`pytest`) couvrent auth, CSRF, registre des modèles, limitation de débit, réinitialisation, clés API, rôles, et la cohérence migration/modèles. **Ils ont été écrits dans un environnement sans FastAPI/SQLAlchemy installés : ils n'ont pas encore été exécutés.** Seules la compilation et les primitives de sécurité (scrypt, jetons, clés) ont été exécutées. Lancez `pytest` avant de considérer la phase validée.
 
 ## Pas encore fait
-Ollama/Code AI, portefeuille, Model Manager, connexion au frontend. Aucune route `/v1/*`.
+portefeuille, Model Manager, connexion au frontend. Aucune route `/v1/*`.
 
 ## Démarrage local
 ```bash
