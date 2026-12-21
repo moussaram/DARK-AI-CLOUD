@@ -1,6 +1,6 @@
 # DARK AI CLOUD — Backend
 
-API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 (fondations) et 2 (authentification, API Keys) écrites. Voir « Validation » ci-dessous.**
+API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 (fondations), 2 (authentification, API Keys) et 3 (registre des modèles) écrites. Voir « Validation » ci-dessous.**
 
 ## Déjà présent
 - `GET /health` (liveness) et `GET /health/ready` (PostgreSQL + Redis, 503 si indisponible)
@@ -21,11 +21,22 @@ API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 (fondations) et
 - Routes : `/api/v1/auth/{register,login,logout,me,forgot-password,reset-password}`, `/api/v1/account/{profile,password}` (PUT), `DELETE /api/v1/account`, `/api/v1/keys` (GET, POST, DELETE `/{id}`). Réponses en camelCase comme attendu par le frontend. Erreurs : `{"error": {message, type, code, request_id}}`.
 - Pas encore : préférences utilisateur (`/account/preferences`), contact (`/contact`).
 
+## Phase 3 — registre des modèles
+- Tables `engines`, `models`, `model_versions`, `model_files` (migration `0002`).
+- Un modèle : identifiant technique (slug), catégorie (`text|code|image|video`), moteur **de la liste blanche** (`ollama`, `vllm`, `comfyui`, `diffusers` — figurer dans la liste ne veut pas dire « installé »), source (`huggingface` / `ollama` / `local`), licence + usage commercial (`yes|no|unknown`), provenance, métadonnées d'affichage, versions (quantification, contexte, RAM/VRAM/disque requis) et fichiers déclarés (chemin relatif sûr, taille, sha256).
+- États : `registered → verifying → downloading → installed → deploying → available → stopped`, `failed`. Transitions contrôlées par `services/model_registry.transition`. **Aucune route ne permet de forcer `available`** : ce statut sera posé uniquement par un déploiement vérifié (Phase 6).
+- Publication au catalogue public refusée si la licence n'est pas renseignée avec usage commercial `yes`.
+- Fichiers pickle (`.pt`, `.pth`, `.bin`, `.ckpt`, `.pkl`) refusés ; chemins avec `..` ou absolus refusés.
+- Suppression autorisée uniquement pour `registered` / `failed` (les autres cas passeront par le Model Manager, qui supprimera aussi les fichiers).
+- Routes publiques : `GET /api/v1/models`, `GET /api/v1/models/{slug}` (format `AIModel` du frontend ; statut public : `available`, `maintenance` (arrêté), `planned` (enregistré), sinon `not_connected`).
+- Routes admin (rôle `admin`, audit) : `GET /api/v1/admin/engines`, `GET|POST /api/v1/admin/models`, `GET|PATCH|DELETE /api/v1/admin/models/{slug}`, `POST …/versions`, `POST …/versions/{version}/files`. Le format admin diffère de l'ancien type `AdminModelRecord` du frontend : adaptation prévue en Phase 7.
+- Les tarifs par modèle arrivent en Phase 5 (`pricing_rules`).
+
 ## Validation
-Les tests Pytest (`pytest`) couvrent auth, CSRF, limitation de débit, réinitialisation, clés API, rôles, et la cohérence migration/modèles. **Ils ont été écrits dans un environnement sans FastAPI/SQLAlchemy installés : ils n'ont pas encore été exécutés.** Seules la compilation et les primitives de sécurité (scrypt, jetons, clés) ont été exécutées. Lancez `pytest` avant de considérer la phase validée.
+Les tests Pytest (`pytest`) couvrent auth, CSRF, registre des modèles, limitation de débit, réinitialisation, clés API, rôles, et la cohérence migration/modèles. **Ils ont été écrits dans un environnement sans FastAPI/SQLAlchemy installés : ils n'ont pas encore été exécutés.** Seules la compilation et les primitives de sécurité (scrypt, jetons, clés) ont été exécutées. Lancez `pytest` avant de considérer la phase validée.
 
 ## Pas encore fait
-Registre de modèles, Ollama/Code AI, portefeuille, Model Manager, connexion au frontend. Aucune route `/v1/*`.
+Ollama/Code AI, portefeuille, Model Manager, connexion au frontend. Aucune route `/v1/*`.
 
 ## Démarrage local
 ```bash
