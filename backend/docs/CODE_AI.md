@@ -48,6 +48,9 @@ curl -X PATCH http://localhost:8000/api/v1/admin/models/dark-code-01 -H 'Content
 ```
 `check-health` vérifie réellement : Ollama joignable, tag installé, une génération d'un token réussie. Ce n'est qu'alors que le statut devient `available`.
 
+### Avec le Model Manager (téléchargement depuis l'API)
+Au lieu de `ollama pull` à la main : `POST /api/v1/admin/model-manager/dark-code-01/verify` (contrôles), puis `/download` (Ollama télécharge le tag source), puis `/deploy` (test réel → `available`). `/stop` et `/delete` pour arrêter ou retirer. Rien n'est téléchargé sans cette demande explicite.
+
 ## 3 bis. Tarifs et crédits (obligatoires)
 Un modèle sans tarif actif répond `503 pricing_not_configured`, et un compte sans crédits `402 insufficient_credits`.
 ```bash

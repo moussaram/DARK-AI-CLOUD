@@ -1,3 +1,4 @@
+import logging
 import uuid
 from contextlib import asynccontextmanager
 
@@ -6,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import account, auth, chat, health, keys, models, wallet
 from app.api.routes.admin import infrastructure as admin_infra
+from app.api.routes.admin import model_manager as admin_manager
 from app.api.routes.admin import models as admin_models
 from app.api.routes.admin import pricing as admin_pricing
 from app.api.routes.admin import users as admin_users
@@ -20,6 +22,15 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        if settings.app_env != "test":
+            try:  # tâches interrompues par un arrêt précédent : à marquer « failed »
+                from app.database.session import get_session_factory
+                from app.services.model_manager import recover_interrupted
+
+                with get_session_factory()() as db:
+                    recover_interrupted(db)
+            except Exception:  # noqa: BLE001
+                logging.getLogger(__name__).warning("Récupération des tâches impossible (base indisponible ?)")
         yield
 
     app = FastAPI(
@@ -57,6 +68,7 @@ def create_app() -> FastAPI:
     app.include_router(chat.router)
     app.include_router(admin_models.router)
     app.include_router(admin_infra.router)
+    app.include_router(admin_manager.router)
     app.include_router(admin_pricing.router)
     app.include_router(admin_users.router)
     app.include_router(wallet.router)

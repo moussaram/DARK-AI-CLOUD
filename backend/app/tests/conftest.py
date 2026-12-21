@@ -1,6 +1,9 @@
 import os
 
+import tempfile
+
 os.environ["APP_ENV"] = "test"
+os.environ["STORAGE_DIR"] = tempfile.mkdtemp(prefix="dak-test-storage-")
 os.environ["PASSWORD_SCRYPT_LOG_N"] = "10"  # rapide pour les tests
 os.environ["SECRET_KEY"] = "test-secret-key-test-secret-key-0123456789"
 os.environ["CORS_ORIGINS"] = "http://localhost:3000"
@@ -11,9 +14,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.dependencies import get_rate_limit_backend, get_session_maker
+from app.api.dependencies import get_rate_limit_backend, get_runner, get_session_maker
 from app.core.email import get_email_sender
 from app.core.rate_limit import MemoryBackend
+from app.workers.runner import InlineRunner
 from app.database import models  # noqa: F401
 from app.database.base import Base
 from app.database.session import get_db
@@ -64,6 +68,7 @@ def app(db_factory, sender):
     application.dependency_overrides[get_db] = _db
     application.dependency_overrides[get_rate_limit_backend] = lambda: backend
     application.dependency_overrides[get_session_maker] = lambda: db_factory
+    application.dependency_overrides[get_runner] = lambda: InlineRunner()
     application.dependency_overrides[get_email_sender] = lambda: sender
     return application
 

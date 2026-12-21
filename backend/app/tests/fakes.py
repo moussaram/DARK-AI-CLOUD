@@ -1,8 +1,8 @@
 from app.engines.base import (EngineNotIntegratedError, EngineUnavailableError, GenerationResult, InferenceEngine,
-                              InstalledModel, StreamChunk, Usage)
+                              InstalledModel, ManagedEngine, PullProgress, StreamChunk, Usage)
 
 
-class FakeEngine(InferenceEngine):
+class FakeEngine(InferenceEngine, ManagedEngine):
     key = "ollama"
 
     def __init__(self):
@@ -12,6 +12,10 @@ class FakeEngine(InferenceEngine):
         self.mid_stream_error: Exception | None = None
         self.usage = Usage(12, 5)
         self.calls: list[dict] = []
+        self.pull_error: Exception | None = None
+        self.pulled: list[str] = []
+        self.unloaded: list[str] = []
+        self.deleted: list[str] = []
 
     def _maybe_fail(self):
         if self.error:
@@ -48,6 +52,25 @@ class FakeEngine(InferenceEngine):
 
     def complete_stream(self, model, prompt, params):
         return self._gen(model, params)
+
+    # --- gestion ---
+    async def pull(self, model):
+        yield PullProgress("pulling manifest")
+        yield PullProgress("pulling abc", 50, 100)
+        if self.pull_error:
+            raise self.pull_error
+        yield PullProgress("pulling abc", 100, 100)
+        self.pulled.append(model)
+        self.installed.append(model)  # le modèle est désormais présent sur le moteur
+
+    async def unload(self, model):
+        self.unloaded.append(model)
+
+    async def delete(self, model):
+        self._maybe_fail()
+        self.deleted.append(model)
+        if model in self.installed:
+            self.installed.remove(model)
 
 
 def factory_for(engine: FakeEngine):

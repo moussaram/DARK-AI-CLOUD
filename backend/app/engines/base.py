@@ -93,3 +93,23 @@ class InferenceEngine(ABC):
 
     @abstractmethod
     def complete_stream(self, model: str, prompt: str, params: GenerationParams) -> AsyncIterator[StreamChunk]: ...
+
+
+@dataclass(frozen=True)
+class PullProgress:
+    status: str
+    completed: int = 0
+    total: int | None = None
+
+
+class ManagedEngine(ABC):
+    """Capacités de gestion (installation/déchargement/suppression) d'un moteur qui sait gérer ses propres modèles."""
+
+    @abstractmethod
+    def pull(self, model: str) -> AsyncIterator[PullProgress]: ...
+
+    @abstractmethod
+    async def unload(self, model: str) -> None: ...
+
+    @abstractmethod
+    async def delete(self, model: str) -> None: ...

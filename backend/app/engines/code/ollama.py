@@ -6,7 +6,8 @@ from collections.abc import AsyncIterator
 import httpx
 
 from app.engines.base import (ChatMessage, EngineError, EngineModelNotFoundError, EngineUnavailableError,
-                              GenerationParams, GenerationResult, InferenceEngine, InstalledModel, StreamChunk, Usage)
+                              GenerationParams, GenerationResult, InferenceEngine, InstalledModel, ManagedEngine,
+                              PullProgress, StreamChunk, Usage)
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +34,7 @@ def _finish(data: dict) -> str:
     return "length" if data.get("done_reason") == "length" else "stop"
 
 
-class OllamaEngine(InferenceEngine):
+class OllamaEngine(InferenceEngine, ManagedEngine):
     key = "ollama"
 
     def __init__(self, base_url: str, transport: httpx.AsyncBaseTransport | None = None):
@@ -123,3 +124,45 @@ class OllamaEngine(InferenceEngine):
     def complete_stream(self, model, prompt, params) -> AsyncIterator[StreamChunk]:
         return self._stream("/api/generate", {"model": model, "prompt": prompt, "options": _options(params)}, model,
                             lambda d: d.get("response", ""))
+
+    # ----- gestion des modèles (Model Manager) -----
+
+    async def pull(self, model: str) -> AsyncIterator[PullProgress]:
+        """Télécharge le modèle via Ollama (qui vérifie lui-même les empreintes des couches)."""
+        totals: dict[str, int] = {}
+        done: dict[str, int] = {}
+        try:
+            async with self._client(httpx.Timeout(connect=3.0, read=120.0, write=30.0, pool=5.0)) as client:
+                async with client.stream("POST", "/api/pull", json={"model": model, "stream": True}) as response:
+                    if response.status_code >= 400:
+                        await response.aread()
+                        self._raise_for(response, model)
+                    async for line in response.aiter_lines():
+                        if not line.strip():
+                            continue
+                        data = json.loads(line)
+                        if "error" in data:
+                            raise EngineError("Ollama n'a pas pu télécharger ce modèle (nom ou réseau).")
+                        digest = data.get("digest")
+                        if digest and data.get("total"):
+                            totals[digest], done[digest] = int(data["total"]), int(data.get("completed", 0))
+                        yield PullProgress(data.get("status", ""), sum(done.values()), sum(totals.values()) or None)
+        except httpx.TimeoutException:
+            raise EngineError("Le moteur d'inférence a mis trop de temps à répondre.") from None
+        except httpx.HTTPError:
+            raise EngineUnavailableError("Le moteur d'inférence est injoignable.") from None
+        except json.JSONDecodeError:
+            raise EngineError("Réponse illisible du moteur d'inférence.") from None
+
+    async def unload(self, model: str) -> None:
+        """Décharge le modèle de la mémoire (keep_alive = 0)."""
+        await self._post("/api/generate", {"model": model, "keep_alive": 0}, model)
+
+    async def delete(self, model: str) -> None:
+        try:
+            async with self._client(httpx.Timeout(30.0)) as client:
+                response = await client.request("DELETE", "/api/delete", json={"model": model})
+        except httpx.HTTPError:
+            raise EngineUnavailableError("Le moteur d'inférence est injoignable.") from None
+        if response.status_code != 404:  # déjà absent = objectif atteint
+            self._raise_for(response, model)

@@ -5,6 +5,7 @@ from app.core.config import get_settings
 from app.core.exceptions import AuthenticationError, PermissionDeniedError
 from app.core.permissions import Scope
 from app.engines.factory import get_engine
+from app.workers.runner import get_runner_singleton
 from app.core.permissions import Role
 from app.core.rate_limit import RateLimitBackend, client_ip, enforce, get_rate_limit_backend
 from app.database.models import ApiKey, User
@@ -74,3 +75,8 @@ def get_engine_factory():
 def get_session_maker():
     """Fabrique de sessions pour les règlements de facturation hors cycle de la requête (streaming)."""
     return get_session_factory()
+
+
+def get_runner():
+    """Exécuteur des tâches longues (téléchargements). Remplaçable dans les tests."""
+    return get_runner_singleton()

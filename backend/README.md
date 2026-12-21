@@ -1,6 +1,6 @@
 # DARK AI CLOUD — Backend
 
-API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 à 5 écrites (fondations, authentification/API Keys, registre des modèles, Code AI/Ollama, facturation). Voir « Validation » ci-dessous.**
+API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 à 6 écrites (fondations, authentification/API Keys, registre des modèles, Code AI/Ollama, facturation, Model Manager). Voir « Validation » ci-dessous.**
 
 ## Déjà présent
 - `GET /health` (liveness) et `GET /health/ready` (PostgreSQL + Redis, 503 si indisponible)
@@ -48,11 +48,21 @@ API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 à 5 écrites (
 - Routes : `GET /api/v1/wallet` (`balance` = disponible, `pending` = réservé), `/transactions`, `/usage`, `/usage/recent`, admin : `GET /api/v1/admin/pricing`, `PUT /api/v1/admin/pricing/models/{slug}`, `GET /api/v1/admin/users`, `PATCH …/users/{id}/status`, `POST …/users/{id}/credit`. Le catalogue public expose `pricing` (ou `null`).
 - Limites connues : remboursement d'une génération disponible dans le service (`refund_generation`) mais sans route ; images/vidéos non facturées (non exposées) ; les totaux d'usage ne déduisent pas les remboursements.
 
+## Phase 6 — Model Manager
+Routes admin : `GET /api/v1/admin/model-manager` (format `ManagedModel` du frontend) et `POST /api/v1/admin/model-manager/{slug}/{action}` avec `action ∈ verify | download | cancel | deploy | stop | delete` (liste blanche ; tout autre mot → 422). Aucune commande shell n'est exécutable (le module n'utilise ni `subprocess` ni `os.system`, un test le vérifie). Chaque action est auditée.
+- **verify** : contrôles bloquants/avertissements — licence (usage commercial `yes` obligatoire), provenance, moteur intégré, espace disque (×1,1 + marge `DISK_MARGIN_GB`), RAM de la machine du backend, GPU (avertissement seulement : le moteur peut tourner ailleurs), révision Hugging Face épinglée. Pour Hugging Face, découvre les fichiers distants : **privilégie safetensors** (GGUF unique pour Ollama, quantification à préciser si plusieurs), **jamais de pickle**. Rend aussi la vérification d'intégrité locale (présence/taille) d'un modèle installé.
+- **download** : Ollama → `pull` via l'API d'Ollama (empreintes vérifiées par Ollama) ; Hugging Face → fichiers sélectionnés téléchargés depuis l'hôte fixe huggingface.co à une **révision épinglée**, avec contrôle **taille + sha256** (fichier supprimé si invalide), écriture dans `storage/models/<slug>/<version>/`. Progression et erreurs dans `download_jobs`. Tâches exécutées en processus (`workers/runner.py`) ; l'état étant en base, un redémarrage marque les tâches interrompues `failed`. Pour passer à RQ/Celery, réimplémenter l'interface `Runner`.
+- **cancel** : annule la tâche (si elle tourne dans ce processus, sinon nettoie l'état).
+- **deploy** : teste réellement le modèle (même sonde que `check-health`) avant de passer `available` ; échec → `failed` avec détail. **Limite : seul le déploiement de modèles Ollama est intégré** ; l'import de poids Hugging Face (GGUF) dans Ollama n'est pas développé (réponse `501 deploy_not_supported`).
+- **stop** : `stopped` + déchargement mémoire côté Ollama (best effort). **delete** : retire le modèle du moteur (sauf si un autre enregistrement utilise le même tag ; si le moteur est injoignable, rien n'est supprimé), efface le dossier de stockage (chemin validé), supprime l'enregistrement ; refusé si `available`/`deploying`/téléchargement actif.
+- `HF_TOKEN` (optionnel) reste côté serveur, n'est jamais journalisé ni renvoyé. Migration `0004`.
+- Pas de création de modèle via `POST /model-manager` : utiliser `POST /api/v1/admin/models`. Aucun téléchargement n'est jamais lancé automatiquement.
+
 ## Validation
-Les tests Pytest (`pytest`) couvrent auth, CSRF, registre des modèles, limitation de débit, réinitialisation, clés API, rôles, et la cohérence migration/modèles. **Ils ont été écrits dans un environnement sans FastAPI/SQLAlchemy installés : ils n'ont pas encore été exécutés.** Seules la compilation et les primitives de sécurité (scrypt, jetons, clés) ont été exécutées. Lancez `pytest` avant de considérer la phase validée.
+Les tests Pytest (`pytest`) couvrent auth, CSRF, registre des modèles, facturation, Model Manager (faux moteur et faux Hugging Face, jamais le vrai réseau), limitation de débit, réinitialisation, clés API, rôles, et la cohérence migration/modèles. **Ils ont été écrits dans un environnement sans FastAPI/SQLAlchemy installés : ils n'ont pas encore été exécutés.** Seules la compilation et les primitives de sécurité (scrypt, jetons, clés) ont été exécutées. Lancez `pytest` avant de considérer la phase validée.
 
 ## Pas encore fait
-Model Manager (téléchargement/déploiement), connexion du frontend, image/vidéo, paiements réels.
+Connexion du frontend (Phase 7), image/vidéo (Phase 8), paiements réels, import de poids Hugging Face dans un moteur.
 
 ## Démarrage local
 ```bash
