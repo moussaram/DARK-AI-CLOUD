@@ -11,7 +11,7 @@ from app.core.exceptions import AppError, AuthenticationError
 from app.core.security import burn_password_check, generate_token, hash_password, hash_token, verify_password
 from app.core.time import as_utc, utcnow
 from app.database.models import PasswordResetToken, User, UserSession
-from app.services import audit_service
+from app.services import audit_service, billing_service
 
 
 class EmailAlreadyUsedError(AppError):
@@ -33,6 +33,7 @@ def register_user(db: Session, *, name: str, email: str, password: str) -> User:
     except IntegrityError:  # course entre deux inscriptions simultanées
         db.rollback()
         raise EmailAlreadyUsedError("Un compte existe déjà avec cette adresse e-mail.") from None
+    billing_service.create_wallet(db, user.id)
     audit_service.record(db, "user.register", actor_id=user.id, target_type="user", target_id=str(user.id))
     db.commit()
     return user

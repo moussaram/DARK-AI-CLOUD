@@ -1,6 +1,6 @@
 # DARK AI CLOUD — Backend
 
-API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 (fondations), 2 (authentification, API Keys) 3 (registre des modèles) et 4 (Code AI / Ollama) écrites. Voir « Validation » ci-dessous.**
+API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 à 5 écrites (fondations, authentification/API Keys, registre des modèles, Code AI/Ollama, facturation). Voir « Validation » ci-dessous.**
 
 ## Déjà présent
 - `GET /health` (liveness) et `GET /health/ready` (PostgreSQL + Redis, 503 si indisponible)
@@ -39,11 +39,20 @@ API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 (fondations), 2
 - Choix des modèles, installation d'Ollama, exemples : voir [docs/CODE_AI.md](docs/CODE_AI.md). **Aucun modèle n'est téléchargé automatiquement ; je n'ai pas pu tester avec un vrai Ollama** (tests via faux moteur et transport HTTP simulé).
 - Pas encore : facturation/usage (Phase 5), téléchargement/déploiement par le Model Manager (Phase 6).
 
+## Phase 5 — portefeuille et facturation
+- Montants en **micro-crédits entiers** (1 crédit = 1 000 000), jamais de flottants en base. Tables : `wallets` (CHECK : solde ≥ 0, réservé ≥ 0, réservé ≤ solde), `wallet_ledger` (journal immuable, clé d'idempotence unique), `pricing_rules`, `generations`, `usage_records` (tarif figé au moment de l'appel), `payments` (réservé aux futurs webhooks ; **aucun prestataire de paiement n'est choisi ni branché**). Migration `0003`.
+- Cycle d'un appel `/v1/*` : **réservation** (coût max = tokens d'entrée estimés + `max_tokens` borné, par défaut `DEFAULT_MAX_TOKENS`) validée en base **avant** l'appel moteur → appel → **règlement** (libération de la réservation puis débit du coût réel selon les compteurs du moteur ; à défaut estimation, marquée `usage_estimated`) ; en cas d'échec ou d'annulation, **libération totale**, rien n'est débité. Si le coût réel dépasse le solde disponible, le débit est plafonné et l'écart tracé (`uncollected_micro`). Coût = tokens_entrée/1000 × prix_entrée + tokens_sortie/1000 × prix_sortie, arrondi au micro-crédit supérieur.
+- Streaming : règlement à la fin du flux, y compris si le client coupe (partiel estimé). Filet de sécurité pour les réservations orphelines : `POST /api/v1/admin/billing/release-stale` (à brancher sur un cron).
+- Idempotence : en-tête `Idempotency-Key` sur `/v1/*` (rejouer = 409, aucun second débit) et sur le crédit admin (rejouer = 200, aucun second crédit).
+- **Aucun modèle n'est utilisable sans tarif actif** (`pricing_not_configured`) ; aucun prix par défaut n'est inventé. Les crédits ne sont jamais ajoutés sur déclaration du frontend : uniquement par un admin (`POST /api/v1/admin/users/{id}/credit`, audité) en attendant les paiements validés par webhook authentifié.
+- Routes : `GET /api/v1/wallet` (`balance` = disponible, `pending` = réservé), `/transactions`, `/usage`, `/usage/recent`, admin : `GET /api/v1/admin/pricing`, `PUT /api/v1/admin/pricing/models/{slug}`, `GET /api/v1/admin/users`, `PATCH …/users/{id}/status`, `POST …/users/{id}/credit`. Le catalogue public expose `pricing` (ou `null`).
+- Limites connues : remboursement d'une génération disponible dans le service (`refund_generation`) mais sans route ; images/vidéos non facturées (non exposées) ; les totaux d'usage ne déduisent pas les remboursements.
+
 ## Validation
 Les tests Pytest (`pytest`) couvrent auth, CSRF, registre des modèles, limitation de débit, réinitialisation, clés API, rôles, et la cohérence migration/modèles. **Ils ont été écrits dans un environnement sans FastAPI/SQLAlchemy installés : ils n'ont pas encore été exécutés.** Seules la compilation et les primitives de sécurité (scrypt, jetons, clés) ont été exécutées. Lancez `pytest` avant de considérer la phase validée.
 
 ## Pas encore fait
-portefeuille, Model Manager, connexion au frontend. Aucune route `/v1/*`.
+Model Manager (téléchargement/déploiement), connexion du frontend, image/vidéo, paiements réels.
 
 ## Démarrage local
 ```bash

@@ -185,7 +185,7 @@ def to_admin(model: Model) -> AdminModelOut:
     )
 
 
-def to_public(model: Model) -> PublicModelOut:
+def to_public(model: Model, pricing: dict | None = None) -> PublicModelOut:
     latest = model.versions[-1] if model.versions else None
     engine_name = ENGINE_SPECS[model.engine_key].name if model.engine_key in ENGINE_SPECS else model.engine_key
     context = f"{latest.context_length:,} tokens".replace(",", " ") if latest and latest.context_length else "Non renseigné"
@@ -195,6 +195,7 @@ def to_public(model: Model) -> PublicModelOut:
         status=PUBLIC_STATUS.get(ModelStatus(model.status), "not_connected"),
         tech=[TechItem(label="Endpoint", value=ENDPOINTS[model.category]),
               TechItem(label="Contexte", value=context), TechItem(label="Moteur", value=engine_name)],
+        pricing=pricing,
     )
 
 

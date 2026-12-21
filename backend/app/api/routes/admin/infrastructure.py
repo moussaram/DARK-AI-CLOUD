@@ -47,3 +47,11 @@ async def check_health(slug: str, admin: User = Depends(require_admin), db: Sess
     engine = engines(model.engine_key)
     reachable, installed, operational, detail = await model_health.probe(model, engine)
     return model_health.apply(db, admin, model, reachable, installed, operational, detail)
+
+
+@router.post("/billing/release-stale")
+def release_stale(_: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """Libère les réservations de générations abandonnées (> 30 min). À appeler aussi depuis un cron."""
+    from app.services import billing_service
+
+    return {"released": billing_service.release_stale_generations(db)}

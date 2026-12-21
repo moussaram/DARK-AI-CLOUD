@@ -4,9 +4,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import account, auth, chat, health, keys, models
+from app.api.routes import account, auth, chat, health, keys, models, wallet
 from app.api.routes.admin import infrastructure as admin_infra
 from app.api.routes.admin import models as admin_models
+from app.api.routes.admin import pricing as admin_pricing
+from app.api.routes.admin import users as admin_users
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
@@ -55,6 +57,9 @@ def create_app() -> FastAPI:
     app.include_router(chat.router)
     app.include_router(admin_models.router)
     app.include_router(admin_infra.router)
+    app.include_router(admin_pricing.router)
+    app.include_router(admin_users.router)
+    app.include_router(wallet.router)
     return app
 
 

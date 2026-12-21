@@ -3,11 +3,22 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
 
 from app.engines.base import EngineError, GenerationResult, StreamChunk, Usage
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class Collected:
+    """Ce qui a réellement été produit pendant le flux, pour régler la facturation à la fin (même en cas de coupure)."""
+
+    chars: int = 0
+    usage: Usage | None = None
+    finished: bool = False
+    error: BaseException | None = None
 
 
 def usage_dict(usage: Usage) -> dict | None:
@@ -43,7 +54,7 @@ def _sse(payload: dict | str) -> str:
 
 
 async def sse_stream(stream: AsyncIterator[StreamChunk], first: StreamChunk | None, *, model: str, chat: bool,
-                     request_id: str | None) -> AsyncIterator[str]:
+                     request_id: str | None, on_finish: Callable[[Collected], None] | None = None) -> AsyncIterator[str]:
     """Convertit les chunks du moteur en évènements SSE. `first` a déjà été lu (pour traiter les erreurs
     de démarrage comme de vraies erreurs HTTP avant l'envoi des en-têtes)."""
     cid, created = new_id("chatcmpl" if chat else "cmpl"), int(time.time())
@@ -60,22 +71,36 @@ async def sse_stream(stream: AsyncIterator[StreamChunk], first: StreamChunk | No
             body["usage"] = u
         return body
 
-    if chat:
-        yield _sse(frame(role=True))
+    collected = Collected()
     try:
-        pending = [first] if first is not None else []
-        async for chunk in _chain(pending, stream):
-            if chunk.delta:
-                yield _sse(frame(delta=chunk.delta))
-            if chunk.finish_reason:
-                yield _sse(frame(finish=chunk.finish_reason, usage=chunk.usage))
-    except EngineError as exc:
-        yield _sse({"error": {"message": str(exc), "type": "engine_error", "code": exc.code, "request_id": request_id}})
-    except Exception:  # noqa: BLE001
-        logger.exception("Erreur pendant le streaming")
-        yield _sse({"error": {"message": "Erreur interne du serveur.", "type": "server_error",
-                              "code": "internal_error", "request_id": request_id}})
-    yield "data: [DONE]\n\n"
+        if chat:
+            yield _sse(frame(role=True))
+        try:
+            pending = [first] if first is not None else []
+            async for chunk in _chain(pending, stream):
+                if chunk.delta:
+                    collected.chars += len(chunk.delta)
+                    yield _sse(frame(delta=chunk.delta))
+                if chunk.finish_reason:
+                    collected.finished, collected.usage = True, chunk.usage
+                    yield _sse(frame(finish=chunk.finish_reason, usage=chunk.usage))
+        except EngineError as exc:
+            collected.error = exc
+            yield _sse({"error": {"message": str(exc), "type": "engine_error", "code": exc.code,
+                                  "request_id": request_id}})
+        except Exception as exc:  # noqa: BLE001
+            collected.error = exc
+            logger.exception("Erreur pendant le streaming")
+            yield _sse({"error": {"message": "Erreur interne du serveur.", "type": "server_error",
+                                  "code": "internal_error", "request_id": request_id}})
+        yield "data: [DONE]\n\n"
+    finally:
+        # Exécuté aussi si le client coupe la connexion : la facturation est toujours réglée.
+        if on_finish is not None:
+            try:
+                on_finish(collected)
+            except Exception:  # noqa: BLE001
+                logger.exception("Échec du règlement de facturation après streaming")
 
 
 async def _chain(pending: list[StreamChunk], stream: AsyncIterator[StreamChunk]) -> AsyncIterator[StreamChunk]:

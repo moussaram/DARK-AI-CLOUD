@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     password_reset_ttl_minutes: int = 60
     password_scrypt_log_n: int = 17  # coût scrypt (N = 2**valeur) ; réduit uniquement dans les tests
 
+    default_max_tokens: int = 1024  # plafond de sortie appliqué (et réservé) si le client n'en donne pas
     api_default_rate_limit_per_minute: int = 60  # clés API sans limite propre
 
     # Limitation de débit (requêtes par fenêtre)

@@ -6,7 +6,8 @@ from sqlalchemy import select
 
 from app.api.dependencies import get_engine_factory
 from app.core.permissions import Scope
-from app.database.models import ApiKey, Model, User
+from app.core.money import to_micro
+from app.database.models import ApiKey, Model, PricingRule, User
 from app.engines.base import EngineError, EngineUnavailableError, Usage
 from app.services import model_registry as svc
 from app.tests.conftest import ORIGIN, register
@@ -23,16 +24,24 @@ def engine(app):
 
 
 def make_model(db, slug="dark-code-01", status="available", public=True, category="code", engine_key="ollama",
-               repo="qwen2.5-coder:7b"):
+               repo="qwen2.5-coder:7b", priced=True):
     svc.sync_engines(db)
-    db.add(Model(slug=slug, name=slug, category=category, engine_key=engine_key, status=status, is_public=public,
-                 source_provider="ollama", source_repo=repo, license_name="Apache-2.0", license_commercial_use="yes"))
+    model = Model(slug=slug, name=slug, category=category, engine_key=engine_key, status=status, is_public=public,
+                  source_provider="ollama", source_repo=repo, license_name="Apache-2.0", license_commercial_use="yes")
+    db.add(model)
+    db.flush()
+    if priced:
+        db.add(PricingRule(model_id=model.id, input_per_1k_micro=to_micro("0.1"), output_per_1k_micro=to_micro("0.3")))
     db.commit()
 
 
 @pytest.fixture
 def key(client, db):
+    from app.services import billing_service
+
     register(client)
+    billing_service.credit(db, db.scalar(select(User)).id, to_micro(100), idempotency_key="seed", description="seed")
+    db.commit()
     return client.post("/api/v1/keys", json={"name": "k"}).json()["secret"]
 
 

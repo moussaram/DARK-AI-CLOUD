@@ -48,6 +48,17 @@ curl -X PATCH http://localhost:8000/api/v1/admin/models/dark-code-01 -H 'Content
 ```
 `check-health` vérifie réellement : Ollama joignable, tag installé, une génération d'un token réussie. Ce n'est qu'alors que le statut devient `available`.
 
+## 3 bis. Tarifs et crédits (obligatoires)
+Un modèle sans tarif actif répond `503 pricing_not_configured`, et un compte sans crédits `402 insufficient_credits`.
+```bash
+# tarif en crédits (valeurs à décider par vous)
+curl -X PUT http://localhost:8000/api/v1/admin/pricing/models/dark-code-01 -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:3000' -b cookies.txt -d '{"inputPer1kTokens": 0.1, "outputPer1kTokens": 0.3}'
+# créditer un utilisateur (en-tête Idempotency-Key obligatoire)
+curl -X POST http://localhost:8000/api/v1/admin/users/<USER_ID>/credit -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:3000' -H 'Idempotency-Key: credit-0001' -b cookies.txt -d '{"amount": 10, "reason": "Test"}'
+```
+
 ## 4. Utiliser l'API (clé `dak_live_…` créée depuis le tableau de bord)
 ```bash
 curl http://localhost:8000/v1/chat/completions -H "Authorization: Bearer $DARK_AI_KEY" \
@@ -60,6 +71,6 @@ Depuis une application : le SDK OpenAI fonctionne avec `base_url="http://localho
 Erreurs normalisées : `{"error":{"message","type","code","request_id"}}` — `model_not_found` (404), `model_unavailable` (503), `engine_unavailable` (503), `invalid_api_key` (401), `rate_limit_exceeded` (429).
 
 ## 5. Limites actuelles
-- Facturation et enregistrement de la consommation : Phase 5. Pour l'instant `usage` est renvoyé tel que fourni par Ollama (`null` s'il ne l'indique pas).
+- `usage` est renvoyé tel que fourni par Ollama (`null` s'il ne l'indique pas) ; la facturation estime alors les tokens (voir README).
 - Les appels DB sont synchrones dans des routes asynchrones (courts) ; à surveiller sous forte charge.
 - vLLM, ComfyUI et Diffusers ne sont pas intégrés : leurs modèles répondent `501 engine_not_integrated`.

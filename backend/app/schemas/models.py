@@ -212,3 +212,4 @@ class PublicModelOut(CamelModel):
     features: list[str]
     use_cases: list[str]
     tech: list[TechItem]
+    pricing: dict | None = None  # {unit, inputPer1kTokens, outputPer1kTokens, …} ou null : « Tarif non configuré »

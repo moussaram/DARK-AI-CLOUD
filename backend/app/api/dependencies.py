@@ -8,7 +8,7 @@ from app.engines.factory import get_engine
 from app.core.permissions import Role
 from app.core.rate_limit import RateLimitBackend, client_ip, enforce, get_rate_limit_backend
 from app.database.models import ApiKey, User
-from app.database.session import get_db
+from app.database.session import get_db, get_session_factory
 from app.services import api_key_service, auth_service
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -69,3 +69,8 @@ def require_inference_key(principal: tuple[ApiKey, User] = Depends(get_api_key_p
 def get_engine_factory():
     """Injectable : les tests remplacent le moteur réel par un faux."""
     return get_engine
+
+
+def get_session_maker():
+    """Fabrique de sessions pour les règlements de facturation hors cycle de la requête (streaming)."""
+    return get_session_factory()

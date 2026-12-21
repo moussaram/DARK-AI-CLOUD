@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.dependencies import get_rate_limit_backend
+from app.api.dependencies import get_rate_limit_backend, get_session_maker
 from app.core.email import get_email_sender
 from app.core.rate_limit import MemoryBackend
 from app.database import models  # noqa: F401
@@ -63,6 +63,7 @@ def app(db_factory, sender):
 
     application.dependency_overrides[get_db] = _db
     application.dependency_overrides[get_rate_limit_backend] = lambda: backend
+    application.dependency_overrides[get_session_maker] = lambda: db_factory
     application.dependency_overrides[get_email_sender] = lambda: sender
     return application
 
