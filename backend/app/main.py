@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import account, auth, chat, health, keys, models, playground, wallet
+from app.api.routes import account, auth, chat, health, keys, media, models, playground, wallet
 from app.api.routes.admin import infrastructure as admin_infra
 from app.api.routes.admin import model_manager as admin_manager
 from app.api.routes.admin import models as admin_models
@@ -67,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(models.router)
     app.include_router(chat.router)
     app.include_router(playground.router)
+    app.include_router(media.router)
     app.include_router(admin_models.router)
     app.include_router(admin_infra.router)
     app.include_router(admin_manager.router)

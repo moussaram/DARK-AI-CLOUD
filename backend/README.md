@@ -1,6 +1,6 @@
 # DARK AI CLOUD — Backend
 
-API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 à 6 écrites (fondations, authentification/API Keys, registre des modèles, Code AI/Ollama, facturation, Model Manager). Voir « Validation » ci-dessous.**
+API FastAPI (Python 3.12), PostgreSQL, Redis. **État : Phases 1 à 8 écrites (fondations, authentification/API Keys, registre des modèles, Code AI/Ollama, facturation, Model Manager, connexion frontend, préparation image/vidéo). Voir « Validation » ci-dessous.**
 
 ## Déjà présent
 - `GET /health` (liveness) et `GET /health/ready` (PostgreSQL + Redis, 503 si indisponible)
@@ -58,11 +58,17 @@ Routes admin : `GET /api/v1/admin/model-manager` (format `ManagedModel` du front
 - `HF_TOKEN` (optionnel) reste côté serveur, n'est jamais journalisé ni renvoyé. Migration `0004`.
 - Pas de création de modèle via `POST /model-manager` : utiliser `POST /api/v1/admin/models`. Aucun téléchargement n'est jamais lancé automatiquement.
 
+## Phase 7 — connexion du frontend
+Voir `docs/FRONTEND.md` (mode réel, routes utilisées, fonctionnalités sans route). Route `POST /api/v1/playground/chat` : playground par session.
+
+## Phase 8 — image / vidéo (architecture)
+Voir `docs/ASYNC.md`. Routes `/v1/images/generations`, `/v1/videos/generations`, `/v1/videos/{job_id}` sans aucune génération simulée.
+
 ## Validation
 Les tests Pytest (`pytest`) couvrent auth, CSRF, registre des modèles, facturation, Model Manager (faux moteur et faux Hugging Face, jamais le vrai réseau), limitation de débit, réinitialisation, clés API, rôles, et la cohérence migration/modèles. **Ils ont été écrits dans un environnement sans FastAPI/SQLAlchemy installés : ils n'ont pas encore été exécutés.** Seules la compilation et les primitives de sécurité (scrypt, jetons, clés) ont été exécutées. Lancez `pytest` avant de considérer la phase validée.
 
 ## Pas encore fait
-Connexion du frontend (Phase 7), image/vidéo (Phase 8), paiements réels, import de poids Hugging Face dans un moteur.
+Moteurs image/vidéo/texte vLLM, paiements réels, import de poids Hugging Face dans un moteur.
 
 ## Démarrage local
 ```bash
