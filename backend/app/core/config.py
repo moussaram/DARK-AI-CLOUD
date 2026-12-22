@@ -51,6 +51,15 @@ class Settings(BaseSettings):
             raise ValueError("APP_ENV doit valoir development, test ou production")
         return value
 
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        """Render/Heroku fournissent « postgres:// » ou « postgresql:// » : on force le pilote psycopg 3 installé."""
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix):]
+        return value
+
     @model_validator(mode="after")
     def _check_production_secret(self) -> "Settings":
         if self.app_env == "production" and (self.secret_key == _DEV_SECRET or len(self.secret_key) < 32):

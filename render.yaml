@@ -1,0 +1,43 @@
+# Blueprint Render : le Dockerfile est dans backend/ (chemins relatifs à la RACINE du dépôt).
+services:
+  - type: web
+    name: dark-ai-cloud-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dark-ai-cloud-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: dark-ai-cloud-redis
+          property: connectionString
+      - key: CORS_ORIGINS
+        sync: false   # origine(s) du frontend, ex. https://app.exemple.com
+      - key: FRONTEND_BASE_URL
+        sync: false
+      - key: OLLAMA_BASE_URL
+        sync: false   # moteur d'IA joignable depuis Render (jamais exposé publiquement)
+      - key: STORAGE_DIR
+        value: /srv/storage
+
+  - type: keyvalue
+    name: dark-ai-cloud-redis
+    plan: free
+    ipAllowList: []   # accès interne uniquement
+    maxmemoryPolicy: allkeys-lru
+
+databases:
+  - name: dark-ai-cloud-db
+    plan: basic-256mb
+    databaseName: darkai
+    user: darkai

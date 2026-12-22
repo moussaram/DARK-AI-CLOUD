@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.git
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.venv
+venv
+storage
+app/tests
+requirements-dev.txt
+pytest.ini
+*.safetensors
+*.gguf
+*.bin
+*.pt
