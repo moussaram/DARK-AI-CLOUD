@@ -61,6 +61,10 @@ export const endpoints = {
     usage: '/api/v1/admin/usage', // absent du backend
     transactions: '/api/v1/admin/transactions', // absent du backend
     pricing: '/api/v1/admin/pricing',
+    hardware: '/api/v1/admin/hardware',
+    recommendations: '/api/v1/admin/model-recommendations',
+    storage: '/api/v1/admin/storage',
+    storageCleanup: '/api/v1/admin/storage/cleanup',
     modelPricing: (id: string) => `/api/v1/admin/pricing/models/${encodeURIComponent(id)}`,
     generations: '/api/v1/admin/generations', // absent du backend
     settings: '/api/v1/admin/settings', // absent du backend

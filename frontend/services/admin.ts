@@ -20,10 +20,13 @@ import type {
   InfraSnapshot,
   ManagedModel,
   ManagerAction,
+  CleanupResult,
   DeployStatus,
   EngineStatus,
   ModelCategory,
   ModelPricing,
+  Recommendations,
+  StorageReport,
   PricingEntry,
   ServiceResult,
 } from '@/types';
@@ -260,3 +263,10 @@ export const savePricing = (payload: unknown) =>
       });
     }
   });
+
+/* ---------- Ressources matérielles et stockage (mode réel uniquement) ---------- */
+
+export const getRecommendations = () => request<Recommendations>(endpoints.admin.recommendations);
+export const getStorageReport = () => request<StorageReport>(endpoints.admin.storage);
+export const cleanupStorage = (removeOrphans: boolean) =>
+  act(() => request<CleanupResult>(endpoints.admin.storageCleanup, { method: 'POST', json: { removeOrphans } }));

@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     hf_base_url: str = "https://huggingface.co"
     ollama_models_dir: Path | None = None  # dossier des modèles d'Ollama, si accessible (vérification d'espace disque)
     disk_margin_gb: float = 2.0
+    # Si le moteur d'IA tourne sur une AUTRE machine (ou dans un conteneur limité), déclarer ses ressources :
+    # elles remplacent alors la détection de la machine du backend.
+    engine_host_ram_gb: float | None = None
+    engine_host_vram_gb: float | None = None
+    engine_host_cpu_cores: int | None = None
+    media_retention_days: int = 7  # durée de conservation des fichiers image/vidéo générés
+    temp_file_max_age_minutes: int = 60  # âge minimal d'un fichier .part orphelin avant nettoyage
     frontend_base_url: str = "http://localhost:3000"
 
     # Sessions et mots de passe

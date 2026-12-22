@@ -19,6 +19,7 @@ from app.database.models.model_registry import CommercialUse, ModelStatus, Sourc
 from app.engines.base import EngineError, InferenceEngine, ManagedEngine
 from app.schemas.manager import ActionResultOut, CheckOut, DownloadState, ManagedModelOut
 from app.services import audit_service, hardware, model_health
+from app.services import resource_planner as planner
 from app.services.hf_client import HuggingFaceClient, SourceError
 from app.services.model_registry import get_model, transition
 from app.services.model_router import engine_model_name
@@ -110,20 +111,32 @@ def preflight(model: Model, engines: Callable[[str], InferenceEngine], *, for_do
     else:
         add("Espace disque", "warning", "Taille non renseignée : non vérifié.")
 
-    # matériel
-    if version.min_ram_gb:
-        ram = hardware.total_ram_gb()
-        if ram is None:
-            add("Mémoire", "warning", "RAM de la machine inconnue.")
-        else:
-            add("Mémoire", "ok" if ram >= version.min_ram_gb else "fail",
-                f"{ram:.1f} Go de RAM, {version.min_ram_gb:.1f} Go requis. Choisissez un modèle plus léger si insuffisant.")
+    # matériel : comparaison des besoins aux ressources, choix du mode d'exécution (GPU/CPU)
+    prof = hardware.profile()
+    fit = planner.assess(planner.Needs(version.disk_size_gb, version.min_ram_gb, version.requires_gpu), prof)
+    ram_reasons = [r for r in fit.reasons if "RAM" in r or "Exigence de RAM" in r]
+    if fit.ram_needed_gb is None:
+        add("Mémoire", "warning", "Exigence de RAM non renseignée : non vérifiée.")
+    elif any("insuffisante :" in r and "RAM" in r for r in fit.reasons):
+        add("Mémoire", "fail", " ".join(ram_reasons) + " Choisissez un modèle plus léger ou quantifié.")
+    elif ram_reasons:
+        add("Mémoire", "warning", " ".join(ram_reasons))
     else:
-        add("Mémoire", "warning", "Exigence de RAM non renseignée.")
+        estimated = "" if version.min_ram_gb else " (estimé d'après la taille)"
+        add("Mémoire", "ok", f"{prof.ram_total_gb or 0:.1f} Go de RAM, {fit.ram_needed_gb:.1f} Go requis{estimated}.")
+    gpu_reasons = [r for r in fit.reasons if "GPU" in r or "VRAM" in r]
     if version.requires_gpu:
-        add("GPU", "ok" if hardware.has_nvidia_gpu() else "warning",
-            "GPU NVIDIA détecté." if hardware.has_nvidia_gpu() else
-            "Aucun GPU NVIDIA détecté sur la machine du backend (ignorez si le moteur tourne ailleurs).")
+        if fit.verdict == "too_heavy" and prof.gpus:
+            add("GPU", "fail", " ".join(gpu_reasons) + " Modèle plus léger ou GPU externe à envisager.")
+        elif not prof.gpus:
+            add("GPU", "warning", "Aucun GPU détecté sur la machine du backend (ignorez si le moteur tourne ailleurs "
+                                  "et déclarez ENGINE_HOST_VRAM_GB).")
+        else:
+            add("GPU", "ok", " ".join(gpu_reasons))
+    if prof.cpu_cores is not None and prof.cpu_cores < planner.WEAK_CPU_CORES and fit.mode == "cpu":
+        add("Processeur", "warning", f"{prof.cpu_cores} cœurs : l'exécution sur CPU sera lente.")
+    if fit.mode:
+        add("Exécution", "ok", "GPU" if fit.mode == "gpu" else "CPU (aucun GPU suffisant disponible).")
     return checks
 
 
@@ -331,6 +344,11 @@ async def _run_hf(maker: sessionmaker, job_id: uuid.UUID, hf: HuggingFaceClient)
     try:
         base = model_dir(slug) / vname
         for file_id, path, size, sha in files:
+            free = hardware.free_disk_gb(base)
+            if size and free < size / 1e9 + get_settings().disk_margin_gb:
+                raise ManagerError(f"Espace disque insuffisant pour « {path} » ({free:.1f} Go libres) : "
+                                   "téléchargement interrompu. Libérez de l'espace puis relancez.",
+                                   code="disk_full")
             digest, real_size = await hf.download(repo, revision, path, base / path, on_bytes, size, sha)
             with maker() as db:
                 f = db.get(ModelFile, file_id)
@@ -372,6 +390,13 @@ async def deploy(db: Session, actor: User, model: Model, engines) -> model_healt
                        "(l'import de poids Hugging Face vers un moteur n'est pas encore développé).",
                        code="deploy_not_supported", status_code=501)
     engine = _engine_or_fail(model, engines)
+    version = _latest_version(model)
+    if version is not None:
+        fit = planner.assess(planner.Needs(version.disk_size_gb, version.min_ram_gb, version.requires_gpu),
+                             hardware.profile())
+        if fit.verdict == "too_heavy":
+            raise ManagerError("Déploiement refusé, ressources insuffisantes : " + " ".join(fit.reasons) + " "
+                               + " ".join(fit.suggestions), code="insufficient_resources")
     transition(db, model, S.DEPLOYING)
     db.commit()
     reachable, installed, operational, detail = await model_health.probe(model, engine)

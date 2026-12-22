@@ -59,6 +59,8 @@ def fake_hardware(monkeypatch):
     monkeypatch.setattr(hardware, "free_disk_gb", lambda path: 500.0)
     monkeypatch.setattr(hardware, "total_ram_gb", lambda: 16.0)
     monkeypatch.setattr(hardware, "has_nvidia_gpu", lambda: False)
+    monkeypatch.setattr(hardware, "available_ram_gb", lambda: 16.0)
+    monkeypatch.setattr(hardware.os, "cpu_count", lambda: 8)
 
 
 @pytest.fixture

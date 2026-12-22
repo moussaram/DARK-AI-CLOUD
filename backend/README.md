@@ -64,6 +64,9 @@ Voir `docs/FRONTEND.md` (mode réel, routes utilisées, fonctionnalités sans ro
 ## Phase 8 — image / vidéo (architecture)
 Voir `docs/ASYNC.md`. Tâches asynchrones image/vidéo complètes (table `media_jobs`, réservation forfaitaire, worker, annulation, téléchargement, récupération au démarrage), testées avec un faux moteur de test ; **aucun moteur réel intégré**, donc aucune génération en production.
 
+## Ressources matérielles
+Voir `docs/RESSOURCES.md` : détection RAM/CPU/GPU/disque, choix GPU/CPU, recommandations de modèles légers, garde-fous disque, nettoyage.
+
 ## Validation
 Les tests Pytest (`pytest`) couvrent auth, CSRF, registre des modèles, facturation, Model Manager (faux moteur et faux Hugging Face, jamais le vrai réseau), limitation de débit, réinitialisation, clés API, rôles, et la cohérence migration/modèles. **Ils ont été écrits dans un environnement sans FastAPI/SQLAlchemy installés : ils n'ont pas encore été exécutés.** Seules la compilation et les primitives de sécurité (scrypt, jetons, clés) ont été exécutées. Lancez `pytest` avant de considérer la phase validée.
 

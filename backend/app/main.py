@@ -10,6 +10,7 @@ from app.api.routes.admin import infrastructure as admin_infra
 from app.api.routes.admin import model_manager as admin_manager
 from app.api.routes.admin import models as admin_models
 from app.api.routes.admin import pricing as admin_pricing
+from app.api.routes.admin import resources as admin_resources
 from app.api.routes.admin import users as admin_users
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_infra.router)
     app.include_router(admin_manager.router)
     app.include_router(admin_pricing.router)
+    app.include_router(admin_resources.router)
     app.include_router(admin_users.router)
     app.include_router(wallet.router)
     return app

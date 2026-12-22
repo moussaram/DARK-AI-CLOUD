@@ -237,3 +237,60 @@ export interface PricingEntry {
   category: ModelCategory;
   pricing: ModelPricing | null;
 }
+
+/* ---------- Ressources matérielles (admin) ---------- */
+
+export interface HardwareInfo {
+  ramTotalGb: number | null;
+  ramAvailableGb: number | null;
+  cpuCores: number | null;
+  gpus: { name: string; vramTotalGb: number; vramFreeGb: number }[];
+  declared: boolean;
+  diskTotalGb: number;
+  diskFreeGb: number;
+  notes: string[];
+}
+
+export interface ModelRecommendation {
+  slug: string;
+  name: string;
+  engine: string;
+  sourceRepo: string;
+  diskGb: number;
+  license: string;
+  commercialUse: 'yes' | 'no' | 'unknown';
+  note: string;
+  recommended: boolean;
+  fit: {
+    verdict: 'ok' | 'tight' | 'too_heavy';
+    mode: 'gpu' | 'cpu' | null;
+    reasons: string[];
+    suggestions: string[];
+    ramNeededGb: number | null;
+  };
+}
+
+export interface Recommendations {
+  hardware: HardwareInfo;
+  options: ModelRecommendation[];
+  message: string;
+  licenseNotice: string;
+}
+
+export interface StorageReport {
+  diskTotalGb: number;
+  diskFreeGb: number;
+  modelsGb: number;
+  mediaGb: number;
+  tempFiles: number;
+  tempGb: number;
+  expiredMediaJobs: number;
+  models: { slug: string; status: string | null; sizeGb: number; removableHint: string }[];
+}
+
+export interface CleanupResult {
+  freedGb: number;
+  tempFilesRemoved: number;
+  mediaJobsPurged: number;
+  orphansRemoved: number;
+}

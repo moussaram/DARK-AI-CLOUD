@@ -9,6 +9,7 @@ import { validateHfRepo, validateModelId } from '@/lib/validation';
 import { listManagedModels, registerManagedModel, runManagerAction } from '@/services/admin';
 import type { ManagedModel, ManagerAction, ModelCategory } from '@/types';
 import { DeployStatusBadge, DownloadStatusBadge } from '@/components/admin/badges';
+import { ResourcesPanel } from '@/components/admin/resources-panel';
 import { CategoryBadge } from '@/components/models/category';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -200,6 +201,8 @@ export default function ModelManagerPage() {
           </Button>
         }
       />
+
+      <ResourcesPanel />
 
       <div className="mb-6">
         <Notice tone="info" title="Aucune opération n'est exécutée depuis le navigateur">
