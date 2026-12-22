@@ -16,7 +16,7 @@ export function ModelCard({
   detailsBase: string;
   testBase?: string;
 }) {
-  const priceLines = formatPricingSummary(getModelPricing(model.id));
+  const priceLines = formatPricingSummary(getModelPricing(model));
 
   return (
     <Card className="flex h-full flex-col p-5 transition hover:border-ink-500 hover:shadow-glow">

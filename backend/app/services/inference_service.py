@@ -24,13 +24,13 @@ class Ticket:
     est_prompt_tokens: int
 
 
-def begin(db: Session, *, user: User, key: ApiKey, target: ResolvedModel, request_id: str, chars_in: int,
+def begin(db: Session, *, user: User, key: ApiKey | None, target: ResolvedModel, request_id: str, chars_in: int,
           messages: int, max_out: int, stream: bool, idempotency_key: str | None) -> Ticket:
     rate = pricing_service.active_rate(db, target.model)
     est_in = estimate_tokens(chars_in) + 4 * messages
     reserve = compute_cost(rate, est_in, max_out).micro
     gen = billing.begin_generation(
-        db, user_id=user.id, api_key_id=key.id, model_id=target.model.id, model_slug=target.model.slug,
+        db, user_id=user.id, api_key_id=key.id if key else None, model_id=target.model.id, model_slug=target.model.slug,
         category=target.model.category, request_id=request_id, is_stream=stream, reserve_micro=reserve,
         idempotency_key=idempotency_key)
     return Ticket(gen.id, rate, est_in)

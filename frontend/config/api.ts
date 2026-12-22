@@ -1,6 +1,7 @@
 // Point unique de configuration des routes API.
 // Aucun composant ne doit contenir d'URL d'API en dur : tout passe par ce fichier et par services/.
-// Les routes ci-dessous sont des contrats PRÉVISIONNELS, à valider lors du développement du backend.
+// Routes alignées sur le backend (backend/app/api/routes). Celles marquées « absent du backend »
+// n'existent pas encore : les services concernés affichent « fonctionnalité non disponible ».
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000';
 
@@ -13,14 +14,15 @@ export const endpoints = {
     register: '/api/v1/auth/register',
     login: '/api/v1/auth/login',
     me: '/api/v1/auth/me',
-    forgotPassword: '/api/v1/auth/forgot-password', // proposé
-    resetPassword: '/api/v1/auth/reset-password', // proposé
+    logout: '/api/v1/auth/logout',
+    forgotPassword: '/api/v1/auth/forgot-password',
+    resetPassword: '/api/v1/auth/reset-password',
   },
   account: {
-    profile: '/api/v1/account/profile', // proposé
-    password: '/api/v1/account/password', // proposé
-    preferences: '/api/v1/account/preferences', // proposé
-    delete: '/api/v1/account', // proposé
+    profile: '/api/v1/account/profile',
+    password: '/api/v1/account/password',
+    preferences: '/api/v1/account/preferences', // absent du backend
+    delete: '/api/v1/account',
   },
   models: {
     list: '/api/v1/models',
@@ -33,33 +35,38 @@ export const endpoints = {
   },
   wallet: {
     get: '/api/v1/wallet',
-    topUp: '/api/v1/wallet/top-up', // proposé
+    topUp: '/api/v1/wallet/top-up', // absent du backend : aucun fournisseur de paiement
   },
   transactions: '/api/v1/transactions',
   usage: '/api/v1/usage',
+  recentUsage: '/api/v1/usage/recent',
   inference: {
-    chat: '/v1/chat/completions',
+    // Playground du dashboard : authentifié par la session (cookie), même facturation que l'API publique.
+    chat: '/api/v1/playground/chat',
+    // API publique (clé dak_live_…), documentée dans /docs.
+    publicChat: '/v1/chat/completions',
     images: '/v1/images/generations',
     videos: '/v1/videos/generations',
     videoJob: (jobId: string) => `/v1/videos/${encodeURIComponent(jobId)}`,
   },
   admin: {
     users: '/api/v1/admin/users',
-    userStatus: (id: string) => `/api/v1/admin/users/${encodeURIComponent(id)}/status`, // proposé
+    userStatus: (id: string) => `/api/v1/admin/users/${encodeURIComponent(id)}/status`,
     models: '/api/v1/admin/models',
-    modelDetail: (id: string) => `/api/v1/admin/models/${encodeURIComponent(id)}`, // proposé
-    infrastructure: '/api/v1/admin/infrastructure',
-    overview: '/api/v1/admin/overview', // proposé
-    usage: '/api/v1/admin/usage', // proposé
-    transactions: '/api/v1/admin/transactions', // proposé
-    pricing: '/api/v1/admin/pricing', // proposé
-    generations: '/api/v1/admin/generations', // proposé
-    settings: '/api/v1/admin/settings', // proposé
-    modelManager: '/api/v1/admin/model-manager', // proposé
+    modelDetail: (id: string) => `/api/v1/admin/models/${encodeURIComponent(id)}`,
+    infrastructure: '/api/v1/admin/infrastructure/engines',
+    overview: '/api/v1/admin/overview', // absent du backend
+    usage: '/api/v1/admin/usage', // absent du backend
+    transactions: '/api/v1/admin/transactions', // absent du backend
+    pricing: '/api/v1/admin/pricing',
+    modelPricing: (id: string) => `/api/v1/admin/pricing/models/${encodeURIComponent(id)}`,
+    generations: '/api/v1/admin/generations', // absent du backend
+    settings: '/api/v1/admin/settings', // absent du backend
+    modelManager: '/api/v1/admin/model-manager',
     modelManagerAction: (id: string, action: string) =>
-      `/api/v1/admin/model-manager/${encodeURIComponent(id)}/${action}`, // proposé
+      `/api/v1/admin/model-manager/${encodeURIComponent(id)}/${action}`,
   },
   support: {
-    contact: '/api/v1/contact', // proposé
+    contact: '/api/v1/contact', // absent du backend
   },
 } as const;

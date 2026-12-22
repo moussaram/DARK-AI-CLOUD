@@ -27,7 +27,7 @@ const columns: Column<AIModel>[] = [
     key: 'pricing',
     header: 'Tarification',
     render: (m) => {
-      const lines = formatPricingSummary(getModelPricing(m.id));
+      const lines = formatPricingSummary(getModelPricing(m));
       return lines.length > 0 ? (
         <ul className="space-y-0.5 text-slate-300">
           {lines.map((l) => (

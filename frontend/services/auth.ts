@@ -39,3 +39,7 @@ export function getCurrentUser(): Promise<ServiceResult<UserProfile>> {
     () => demoUser,
   );
 }
+
+export function logout() {
+  return act(() => request<void>(endpoints.auth.logout, { method: 'POST' }));
+}

@@ -27,6 +27,7 @@ export default function InfrastructurePage() {
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && !error && (
         <div className="space-y-6">
+          {data.resources ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {(
               [
@@ -43,11 +44,18 @@ export default function InfrastructurePage() {
               </Card>
             ))}
           </div>
+          ) : (
+            <Notice tone="warning" title="Mesures système non disponibles">
+              Le backend ne collecte pas encore l'utilisation CPU, GPU, mémoire et stockage.
+            </Notice>
+          )}
 
+          {data.queue && (
           <div className="grid gap-4 sm:grid-cols-2">
             <StatCard label="Requêtes en attente" value={String(data.queue.pending)} icon={Clock} />
             <StatCard label="Générations en cours" value={String(data.queue.running)} icon={Loader} />
           </div>
+          )}
 
           <div className="grid gap-6 xl:grid-cols-2">
             <Card>
@@ -84,6 +92,7 @@ export default function InfrastructurePage() {
             </Card>
           </div>
 
+          {data.history && (
           <Card>
             <CardHeader title="Utilisation CPU / GPU" description="Dernières 24 heures" />
             <CardBody>
@@ -97,6 +106,7 @@ export default function InfrastructurePage() {
               />
             </CardBody>
           </Card>
+          )}
         </div>
       )}
     </div>

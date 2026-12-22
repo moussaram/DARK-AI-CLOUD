@@ -1,4 +1,4 @@
-import { endpoints } from '@/config/api';
+import { USE_MOCKS, endpoints } from '@/config/api';
 import { modelPricing } from '@/config/pricing';
 import { demoModels } from '@/mocks/models';
 import type { AIModel, ModelPricing, ServiceResult } from '@/types';
@@ -18,7 +18,9 @@ export async function getModel(id: string): Promise<ServiceResult<AIModel | null
   );
 }
 
-// Tarifs : configuration frontend temporaire (config/pricing.ts), à remplacer par le backend.
-export function getModelPricing(modelId: string): ModelPricing | null {
-  return modelPricing[modelId] ?? null;
+// Tarif : fourni par le backend avec chaque modèle (null = « Tarif non configuré »).
+// config/pricing.ts n'est consulté qu'en mode démonstration.
+export function getModelPricing(model: AIModel): ModelPricing | null {
+  if (USE_MOCKS) return modelPricing[model.id] ?? null;
+  return model.pricing ?? null;
 }

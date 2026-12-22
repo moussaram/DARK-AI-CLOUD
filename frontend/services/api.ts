@@ -10,6 +10,18 @@ export class ApiError extends Error {
   }
 }
 
+// Levée quand une fonctionnalité de l'interface n'a pas (encore) de route côté backend.
+export class FeatureUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FeatureUnavailableError';
+  }
+}
+
+export function unavailable(message: string): never {
+  throw new FeatureUnavailableError(message);
+}
+
 // Levée par toute action (création, paiement, génération…) tant que le backend n'est pas connecté.
 export class BackendNotConnectedError extends Error {
   constructor(message = "Le backend n'est pas encore connecté : aucune action n'a été effectuée.") {
@@ -50,15 +62,22 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (!response.ok) {
     let message = `Erreur ${response.status}`;
     try {
-      const payload = (await response.json()) as { detail?: string; message?: string };
-      message = payload.detail ?? payload.message ?? message;
+      // Format du backend : { error: { message, type, code, request_id } } (compatible OpenAI).
+      const payload = (await response.json()) as {
+        error?: { message?: string };
+        detail?: unknown;
+        message?: string;
+      };
+      const detail = typeof payload.detail === 'string' ? payload.detail : undefined;
+      message = payload.error?.message ?? detail ?? payload.message ?? message;
     } catch {
       /* corps non JSON */
     }
     throw new ApiError(message, response.status);
   }
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  // 204 (ou 202 sans corps) : rien à lire.
+  const text = response.status === 204 ? '' : await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

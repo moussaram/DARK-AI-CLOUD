@@ -53,7 +53,7 @@ export function ModelDetail({
       </div>
     );
 
-  const priceLines = formatPricingSummary(getModelPricing(model.id));
+  const priceLines = formatPricingSummary(getModelPricing(model));
 
   return (
     <div>

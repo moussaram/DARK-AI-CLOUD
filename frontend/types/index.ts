@@ -20,6 +20,8 @@ export interface AIModel {
   features: string[];
   useCases: string[];
   tech: { label: string; value: string }[];
+  // Tarif en crédits renvoyé par le backend ; null/absent = « Tarif non configuré ».
+  pricing?: ModelPricing | null;
 }
 
 export interface ModelPricing {
@@ -162,14 +164,15 @@ export interface AdminUser {
   status: AccountStatus;
 }
 
-export type EngineStatus = 'online' | 'offline' | 'loading' | 'error';
+export type EngineStatus = 'online' | 'offline' | 'loading' | 'error' | 'not_integrated';
 
 export interface InfraSnapshot {
   engines: { id: string; name: string; status: EngineStatus; detail: string }[];
   models: { id: string; name: string; engine: string; status: EngineStatus }[];
-  resources: { cpu: number; gpu: number; memory: number; storage: number };
-  queue: { pending: number; running: number };
-  history: { t: string; cpu: number; gpu: number }[];
+  // Mesures système : absentes tant que le backend ne les collecte pas (jamais inventées).
+  resources?: { cpu: number; gpu: number; memory: number; storage: number };
+  queue?: { pending: number; running: number };
+  history?: { t: string; cpu: number; gpu: number }[];
 }
 
 export type GenerationStatus = 'queued' | 'running' | 'completed' | 'failed';

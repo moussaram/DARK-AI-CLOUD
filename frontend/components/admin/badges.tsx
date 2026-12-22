@@ -7,6 +7,7 @@ export function EngineStatusBadge({ status }: { status: EngineStatus }) {
     offline: ['neutral', 'Offline'],
     loading: ['amber', 'Loading'],
     error: ['red', 'Error'],
+    not_integrated: ['neutral', 'Non intégré'],
   } as const;
   const [tone, label] = map[status];
   return <Badge tone={tone}>{label}</Badge>;

@@ -15,7 +15,7 @@ export function getUsage(days: UsagePeriod): Promise<ServiceResult<UsageData>> {
 
 export function listRecentRequests(): Promise<ServiceResult<RecentRequest[]>> {
   return read(
-    () => request<RecentRequest[]>(`${endpoints.usage}/requests?limit=8`), // proposé
+    () => request<RecentRequest[]>(endpoints.recentUsage),
     () => demoRecentRequests,
   );
 }

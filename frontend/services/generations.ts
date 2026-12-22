@@ -14,9 +14,10 @@ import { act, request } from './api';
 
 export function sendChat(payload: ChatRequest) {
   return act(async () => {
+    // Réponse au format OpenAI ; stream désactivé pour ce playground.
     const raw = await request<{ choices: { message: { content: string } }[] }>(
       endpoints.inference.chat,
-      { method: 'POST', json: payload },
+      { method: 'POST', json: { ...payload, stream: false } },
     );
     const content = raw.choices[0]?.message.content ?? '';
     return { content } satisfies ChatResponse;

@@ -1,7 +1,7 @@
 import { endpoints } from '@/config/api';
 import { demoTransactions, demoWallet } from '@/mocks/account';
 import type { ServiceResult, Transaction, Wallet } from '@/types';
-import { act, read, request } from './api';
+import { act, read, request, unavailable } from './api';
 
 export function getWallet(): Promise<ServiceResult<Wallet>> {
   return read(
@@ -19,11 +19,14 @@ export function listTransactions(): Promise<ServiceResult<Transaction[]>> {
 
 // Le paiement est entièrement géré par le backend. Le frontend n'envoie qu'un montant demandé
 // et n'affiche jamais de succès sans confirmation du serveur.
+// Aucun fournisseur de paiement n'est configuré côté backend : les crédits sont ajoutés par un
+// administrateur. Cette action n'a donc pas de route et n'affiche jamais de faux succès.
 export function requestTopUp(amount: number, method: string) {
-  return act(() =>
-    request<{ checkout_url?: string; transaction_id: string }>(endpoints.wallet.topUp, {
-      method: 'POST',
-      json: { amount, method },
-    }),
+  void amount;
+  void method;
+  return act(async () =>
+    unavailable(
+      "Le paiement en ligne n'est pas encore disponible. Les crédits sont ajoutés par un administrateur.",
+    ),
   );
 }

@@ -2,18 +2,33 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { FlaskConical, Menu, PanelLeftClose, PanelLeftOpen, ShieldAlert } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { FlaskConical, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldAlert } from 'lucide-react';
 import { USE_MOCKS } from '@/config/api';
 import { useService } from '@/hooks/use-service';
-import { getCurrentUser } from '@/services/auth';
+import { getCurrentUser, logout } from '@/services/auth';
 import { Sidebar, type ShellVariant } from './sidebar';
 
 export function AppShell({ variant, children }: { variant: ShellVariant; children: ReactNode }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { data: user } = useService(getCurrentUser, 'me');
+  const router = useRouter();
+  const { data: user, error } = useService(getCurrentUser, 'me');
+  const notAdmin = variant === 'admin' && !!user && user.role !== 'admin';
+
+  // Session absente ou expirée : retour à la connexion (le backend reste seul juge des accès).
+  useEffect(() => {
+    if (!USE_MOCKS && error && /authentification|401/i.test(error)) router.replace('/login');
+  }, [error, router]);
+
+  const onLogout = async () => {
+    try {
+      await logout();
+    } finally {
+      router.replace('/login');
+    }
+  };
 
   useEffect(() => {
     setMobileOpen(false);
@@ -75,6 +90,16 @@ export function AppShell({ variant, children }: { variant: ShellVariant; childre
                 <span className="block text-xs leading-tight text-slate-500">{user?.email ?? ''}</span>
               </span>
             </Link>
+            {!USE_MOCKS && (
+              <button
+                type="button"
+                onClick={() => void onLogout()}
+                aria-label="Se déconnecter"
+                className="rounded-lg p-2 text-slate-400 hover:bg-ink-700 hover:text-white"
+              >
+                <LogOut className="h-5 w-5" />
+              </button>
+            )}
           </div>
         </header>
 
@@ -97,7 +122,13 @@ export function AppShell({ variant, children }: { variant: ShellVariant; childre
           </div>
         )}
 
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+          {notAdmin ? (
+            <p className="text-sm text-slate-300">Accès réservé aux administrateurs.</p>
+          ) : (
+            children
+          )}
+        </main>
       </div>
     </div>
   );
