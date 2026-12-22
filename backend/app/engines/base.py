@@ -113,3 +113,41 @@ class ManagedEngine(ABC):
 
     @abstractmethod
     async def delete(self, model: str) -> None: ...
+
+
+@dataclass(frozen=True)
+class MediaParams:
+    """Paramètres d'une génération image/vidéo (validés par les routes avant d'arriver ici)."""
+
+    prompt: str
+    count: int = 1  # images demandées
+    size: str | None = None  # « 1024x1024 »
+    duration_seconds: int | None = None
+    resolution: str | None = None
+
+
+@dataclass(frozen=True)
+class MediaState:
+    """État renvoyé par un moteur : queued | running | completed | failed."""
+
+    state: str
+    progress: int = 0
+    error: str | None = None
+    files: tuple[tuple[str, bytes], ...] = ()  # (extension, contenu) : uniquement si completed
+
+
+class MediaEngine(ABC):
+    """Moteur de génération longue (image/vidéo). Le travail est soumis puis interrogé : jamais bloquant.
+
+    Aucune implémentation n'est livrée tant qu'un vrai moteur (ComfyUI, Diffusers…) n'est pas intégré."""
+
+    key: str
+
+    @abstractmethod
+    async def submit(self, model: str, params: MediaParams) -> str: ...
+
+    @abstractmethod
+    async def poll(self, engine_job_id: str) -> MediaState: ...
+
+    @abstractmethod
+    async def cancel(self, engine_job_id: str) -> None: ...

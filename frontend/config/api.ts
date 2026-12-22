@@ -45,9 +45,11 @@ export const endpoints = {
     chat: '/api/v1/playground/chat',
     // API publique (clé dak_live_…), documentée dans /docs.
     publicChat: '/v1/chat/completions',
-    images: '/v1/images/generations',
-    videos: '/v1/videos/generations',
-    videoJob: (jobId: string) => `/v1/videos/${encodeURIComponent(jobId)}`,
+    // Image/vidéo : tâches asynchrones, authentifiées par la session (cookie).
+    images: '/api/v1/playground/images/generations',
+    videos: '/api/v1/playground/videos/generations',
+    imageJob: (jobId: string) => `/api/v1/playground/jobs/${encodeURIComponent(jobId)}`,
+    videoJob: (jobId: string) => `/api/v1/playground/videos/${encodeURIComponent(jobId)}`,
   },
   admin: {
     users: '/api/v1/admin/users',

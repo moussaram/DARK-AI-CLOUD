@@ -29,6 +29,9 @@ def create_app() -> FastAPI:
 
                 with get_session_factory()() as db:
                     recover_interrupted(db)
+                    from app.services.media_service import recover_interrupted as recover_media
+
+                    recover_media(db)
             except Exception:  # noqa: BLE001
                 logging.getLogger(__name__).warning("Récupération des tâches impossible (base indisponible ?)")
         yield
@@ -68,6 +71,7 @@ def create_app() -> FastAPI:
     app.include_router(chat.router)
     app.include_router(playground.router)
     app.include_router(media.router)
+    app.include_router(media.playground_router)
     app.include_router(admin_models.router)
     app.include_router(admin_infra.router)
     app.include_router(admin_manager.router)

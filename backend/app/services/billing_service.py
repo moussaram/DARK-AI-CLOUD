@@ -179,6 +179,30 @@ def settle_generation(db: Session, generation_id: uuid.UUID, *, rule: Rate, prom
     return gen
 
 
+def settle_generation_flat(db: Session, generation_id: uuid.UUID, *, cost_micro: int) -> Generation | None:
+    """Règlement d'un tarif forfaitaire (image/vidéo) : libère la réservation puis débite le forfait."""
+    locked = _locked_running(db, generation_id)
+    if locked is None:
+        return None
+    gen, wallet = locked
+    if gen.reserved_micro > 0:
+        wallet.reserved_micro -= gen.reserved_micro
+        _entry(db, wallet, "release", gen.reserved_micro, key=f"gen:{gen.id}:release", ref_type="generation",
+               ref_id=str(gen.id), description=f"Libération {gen.model_slug}")
+    debit = min(cost_micro, wallet.balance_micro - wallet.reserved_micro)
+    if debit > 0:
+        wallet.balance_micro -= debit
+        _entry(db, wallet, "debit", debit, key=f"gen:{gen.id}:debit", ref_type="generation", ref_id=str(gen.id),
+               description=f"Utilisation {gen.model_slug}")
+    db.add(UsageRecord(
+        generation_id=gen.id, user_id=gen.user_id, model_slug=gen.model_slug, category=gen.category,
+        prompt_tokens=0, completion_tokens=0, input_price_per_1k_micro=0, output_price_per_1k_micro=0,
+        cost_micro=debit, uncollected_micro=cost_micro - debit))
+    gen.status, gen.cost_micro, gen.completed_at = "completed", debit, utcnow()
+    db.commit()
+    return gen
+
+
 def fail_generation(db: Session, generation_id: uuid.UUID, error_code: str) -> Generation | None:
     """Échec : toute la réservation est libérée, rien n'est débité."""
     locked = _locked_running(db, generation_id)

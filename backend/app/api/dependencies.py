@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.exceptions import AuthenticationError, PermissionDeniedError
 from app.core.permissions import Scope
-from app.engines.factory import get_engine
+from app.engines.factory import get_engine, get_media_engine
 from app.workers.runner import get_runner_singleton
 from app.core.permissions import Role
 from app.core.rate_limit import RateLimitBackend, client_ip, enforce, get_rate_limit_backend
@@ -70,6 +70,11 @@ def require_inference_key(principal: tuple[ApiKey, User] = Depends(get_api_key_p
 def get_engine_factory():
     """Injectable : les tests remplacent le moteur réel par un faux."""
     return get_engine
+
+
+def get_media_engine_factory():
+    """Injectable : aucun moteur image/vidéo n'est intégré ; les tests injectent un faux moteur."""
+    return get_media_engine
 
 
 def get_session_maker():

@@ -27,6 +27,17 @@ def active_rate(db: Session, model: Model) -> Rate:
     return Rate(rule.input_per_1k_micro, rule.output_per_1k_micro)
 
 
+def unit_price_micro(db: Session, model: Model) -> int:
+    """Prix forfaitaire par image ou par vidéo. Sans tarif actif, le modèle n'est pas utilisable."""
+    rule = rule_for(db, model.id)
+    price = None if rule is None or not rule.is_active else (
+        rule.per_image_micro if model.category == "image" else rule.per_video_micro)
+    if price is None:
+        raise ServiceUnavailableError(f"Aucun tarif n'est configuré pour le modèle « {model.slug} ».",
+                                      code="pricing_not_configured")
+    return price
+
+
 def to_out(rule: PricingRule | None) -> PricingOut | None:
     if rule is None or not rule.is_active:
         return None

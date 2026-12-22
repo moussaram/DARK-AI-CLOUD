@@ -1,4 +1,4 @@
-import { endpoints } from '@/config/api';
+import { API_BASE_URL, endpoints } from '@/config/api';
 import type {
   ChatRequest,
   ChatResponse,
@@ -24,28 +24,54 @@ export function sendChat(payload: ChatRequest) {
   });
 }
 
+interface BackendJob {
+  job_id: string;
+  status: VideoJob['status'] | 'cancelled';
+  error: string | null;
+  files: string[];
+  url: string | null;
+}
+
+const absolute = (path: string) => `${API_BASE_URL}${path}`;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const IMAGE_POLL_MS = 2000;
+const IMAGE_MAX_WAIT_MS = 10 * 60 * 1000;
+
+const toVideoJob = (job: BackendJob): VideoJob => ({
+  job_id: job.job_id,
+  status: job.status === 'cancelled' ? 'failed' : job.status,
+  url: job.url ? absolute(job.url) : undefined,
+  error: job.error ?? undefined,
+});
+
+// Une image est une tâche asynchrone : on la crée puis on l'interroge jusqu'à son terme.
 export function generateImages(payload: ImageRequest) {
   return act(async () => {
-    const raw = await request<{ data: { url: string }[] }>(endpoints.inference.images, {
-      method: 'POST',
-      json: payload,
-    });
-    return { urls: raw.data.map((d) => d.url) } satisfies ImageResponse;
+    let job = await request<BackendJob>(endpoints.inference.images, { method: 'POST', json: payload });
+    const deadline = Date.now() + IMAGE_MAX_WAIT_MS;
+    while (job.status === 'queued' || job.status === 'running') {
+      if (Date.now() > deadline) throw new Error("La génération prend trop de temps : réessayez plus tard.");
+      await sleep(IMAGE_POLL_MS);
+      job = await request<BackendJob>(endpoints.inference.imageJob(job.job_id));
+    }
+    if (job.status !== 'completed') {
+      throw new Error(`La génération a échoué (${job.error ?? 'erreur inconnue'}). Aucun crédit n'a été débité.`);
+    }
+    return { urls: job.files.map(absolute) } satisfies ImageResponse;
   });
 }
 
 export function createVideo(payload: VideoRequest, referenceImage?: File | null) {
-  return act(() => {
+  return act(async () => {
     if (referenceImage) {
-      const form = new FormData();
-      Object.entries(payload).forEach(([key, value]) => form.append(key, String(value)));
-      form.append('reference_image', referenceImage);
-      return request<VideoJob>(endpoints.inference.videos, { method: 'POST', formData: form });
+      throw new Error("L'image de référence n'est pas encore prise en charge par le serveur.");
     }
-    return request<VideoJob>(endpoints.inference.videos, { method: 'POST', json: payload });
+    return toVideoJob(
+      await request<BackendJob>(endpoints.inference.videos, { method: 'POST', json: payload }),
+    );
   });
 }
 
 export function getVideoJob(jobId: string) {
-  return act(() => request<VideoJob>(endpoints.inference.videoJob(jobId)));
+  return act(async () => toVideoJob(await request<BackendJob>(endpoints.inference.videoJob(jobId))));
 }

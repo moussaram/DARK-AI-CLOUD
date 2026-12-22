@@ -80,3 +80,38 @@ def factory_for(engine: FakeEngine):
         return engine
 
     return factory
+
+
+class FakeMediaEngine:
+    """Faux moteur image/vidéo pour les tests uniquement : suit un script d'états."""
+
+    key = "comfyui"
+
+    def __init__(self):
+        from app.engines.base import MediaState
+
+        self._State = MediaState
+        self.script = [MediaState("running", 40), MediaState("completed", 100, files=(("png", b"\x89PNG-0"), ("png", b"\x89PNG-1"), ("png", b"\x89PNG-2")))]
+        self.submitted: list = []
+        self.cancelled: list[str] = []
+        self.submit_error: Exception | None = None
+        self._i = 0
+
+    async def submit(self, model, params):
+        if self.submit_error:
+            raise self.submit_error
+        self.submitted.append((model, params))
+        self._i = 0
+        return "eng-job-1"
+
+    async def poll(self, engine_job_id):
+        state = self.script[min(self._i, len(self.script) - 1)]
+        self._i += 1
+        return state
+
+    async def cancel(self, engine_job_id):
+        self.cancelled.append(engine_job_id)
+
+
+def media_factory_for(engine):
+    return lambda key: engine

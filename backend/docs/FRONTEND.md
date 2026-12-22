@@ -30,6 +30,7 @@ cd backend && python scripts/create_admin.py
 | Clés API | `/api/v1/keys` |
 | Portefeuille, transactions, usage | `/api/v1/wallet`, `/transactions`, `/usage`, `/usage/recent` |
 | Playground texte/code | `POST /api/v1/playground/chat` (session, même facturation que `/v1`) |
+| Playground image/vidéo | `/api/v1/playground/{images,videos}/generations`, `/jobs/{id}`, `/jobs/{id}/files/{n}` (session ; les fichiers sont chargés avec le cookie : même site requis) |
 | Admin : modèles, tarifs, utilisateurs, infra, Model Manager | `/api/v1/admin/*` |
 
 L'API publique `/v1/chat/completions` reste réservée aux clés `dak_live_…`.
@@ -42,7 +43,7 @@ L'API publique `/v1/chat/completions` reste réservée aux clés `dak_live_…`.
 - Infrastructure : l'état des moteurs et des modèles est réel ; CPU/GPU/mémoire/file d'attente ne sont pas collectés et donc non affichés.
 - Tarification admin : seuls les tarifs par modèle sont enregistrés (valeurs par défaut et plafonds ignorés).
 - Création de modèle depuis l'admin : licence « inconnue » ; la publication est refusée par le backend tant que la licence commerciale n'est pas « oui ».
-- Images/vidéos : pas de moteur intégré (phase 8).
+- Images/vidéos : tâches asynchrones prêtes (`docs/ASYNC.md`) mais aucun moteur intégré : le playground affiche l'erreur réelle du serveur. L'image de référence vidéo n'est pas prise en charge.
 
 ## Validation
 
