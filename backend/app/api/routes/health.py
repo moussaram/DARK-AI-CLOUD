@@ -31,6 +31,12 @@ def check_redis() -> bool:
         return False
 
 
+@router.get("/", include_in_schema=False)
+def root():
+    """Page d'accueil de l'API (évite un 404 déroutant à la racine)."""
+    return {"service": "DARK AI CLOUD API", "status": "ok", "health": "/health", "ready": "/health/ready"}
+
+
 @router.get("/health")
 def health():
     """Liveness : le processus répond. Ne dépend d'aucun service externe."""
