@@ -2,6 +2,9 @@
 Chaque champ absent de la source vaut None : l'interface affiche « Information non documentée »."""
 import re
 
+from app.services.catalog_extract import extract_card, extract_license
+
+SCHEMA_VERSION = 2  # incrémenté quand la fiche gagne des champs : les anciennes fiches sont relues
 GB = 1_000_000_000
 WEIGHT_SUFFIXES = (".safetensors", ".gguf", ".onnx")
 # Licences dont l'usage commercial est établi par leur identifiant SPDX ; toute autre : « unknown » (texte à lire).
@@ -9,6 +12,12 @@ PERMISSIVE = {"apache-2.0", "mit", "bsd-2-clause", "bsd-3-clause"}
 NON_COMMERCIAL_PREFIX = ("cc-by-nc",)
 TASK_TAGS = {"text-generation", "text-to-image", "image-to-image", "inpainting", "text-to-video", "image-to-video",
              "video-to-video", "image-text-to-text", "text2text-generation", "conversational"}
+
+
+def _first_str(value) -> str | None:
+    if isinstance(value, list):
+        value = value[0] if value else None
+    return value if isinstance(value, str) else None
 
 
 def make_slug(repo: str) -> str:
@@ -30,7 +39,8 @@ def _clean_readme(text: str, limit: int = 1800) -> str | None:
     return (out[:limit].rsplit(" ", 1)[0] + "…") if len(out) > limit else (out or None)
 
 
-def build_datasheet(api: dict, readme: str | None) -> dict:
+def build_datasheet(api: dict, readme: str | None, license_text: str | None = None,
+                    quantized: list[str] | None = None) -> dict:
     """Transforme la réponse de l'API HF en fiche. Chaque champ absent de la source vaut None."""
     repo = api["id"]
     siblings = api.get("siblings") or []
@@ -61,6 +71,7 @@ def build_datasheet(api: dict, readme: str | None) -> dict:
     if any(s.get("rfilename", "").lower().endswith(".gguf") for s in siblings) or "gguf" in tags:
         engines.append("llama.cpp (GGUF)")
     return {
+        "schemaVersion": SCHEMA_VERSION,
         "officialName": repo.split("/", 1)[1],
         "organization": api.get("author") or repo.split("/", 1)[0],
         "repo": repo,
@@ -100,6 +111,11 @@ def build_datasheet(api: dict, readme: str | None) -> dict:
                          "vramRecommendedGb": None, "diskGb": weights_gb,
                          "lowerBoundMemoryGb": weights_gb},
         "sourceUrl": f"https://huggingface.co/api/models/{repo}",
+        # Citations littérales de la model card et de la licence (voir catalog_extract) ; absentes = non documenté.
+        "card": extract_card(readme),
+        "licenseExcerpts": extract_license(license_text),
+        "baseModel": _first_str(card.get("base_model")),
+        "officialQuantizedRepos": sorted(quantized)[:40] if quantized else None,
     }
 
 

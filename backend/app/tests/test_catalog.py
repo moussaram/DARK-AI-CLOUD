@@ -12,6 +12,8 @@ def handler(request: httpx.Request) -> httpx.Response:
     if path == "/api/models/Acme/Good-7B":
         return httpx.Response(200, json={"id": "Acme/Good-7B", "author": "Acme", "createdAt": "2025-01-02T00:00:00Z",
                                          "cardData": {"license": "mit"}, "siblings": [{"rfilename": "w.safetensors", "size": 2_000_000_000}]})
+    if path == "/api/models" and "Good-7B" in request.url.params.get("filter", ""):
+        return httpx.Response(200, json=[{"id": "Acme/Good-7B-GGUF"}])
     if path.endswith("README.md"):
         return httpx.Response(200, text="Un modèle de test.")
     if path == "/api/models/Acme/Down-1B":
@@ -31,6 +33,7 @@ def test_sync_marks_each_entry_by_real_outcome(db_factory):
     with db_factory() as db:
         rows = {e.repo: e for e in db.scalars(select(CatalogEntry))}
     assert rows["Acme/Good-7B"].sync_status == "synced" and rows["Acme/Good-7B"].datasheet["weightsSizeGb"] == 2.0
+    assert rows["Acme/Good-7B"].datasheet["officialQuantizedRepos"] == ["Acme/Good-7B-GGUF"]
     assert rows["Acme/Missing-1B"].sync_status == "not_found"
     assert rows["Acme/Down-1B"].sync_status == "error"
 

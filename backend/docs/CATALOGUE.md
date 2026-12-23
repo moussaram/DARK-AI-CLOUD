@@ -16,6 +16,18 @@ a **sa propre fiche** : `GET /api/v1/catalog` (liste) et `GET /api/v1/catalog/{s
 - Seules les fiches **synchronisées avec succès** sont publiques. Un dépôt introuvable (`not_found`) ou en erreur reste visible
   seulement de l'administrateur.
 
+## Extraction depuis la model card et la licence (`catalog_extract.py`)
+Le parsing fonctionne **par citation** : il ressort des phrases telles qu'écrites par l'éditeur, jamais une valeur interprétée.
+- Mentions matérielles (phrase ou ligne de tableau citant une mémoire en Go + VRAM/GPU/RAM/carte), avec l'en-tête de colonne.
+- Cas d'usage (« designed for », « can be used for », « use cases »…), capacités image/vidéo (résolutions, fps, frames, durées).
+- Moteurs et quantifications **cités dans le texte** (les blocs de code sont ignorés).
+- Conditions de la licence (phrases sur usage commercial, utilisateurs actifs, revenus, territoire, attribution), lues sur le texte
+  de licence hébergé par Hugging Face (jamais sur un hôte externe), pour les licences autres que Apache/MIT/BSD.
+- Dépôts quantifiés officiels : modèles de la **même organisation** déclarés `base_model:quantized`.
+- Rien trouvé = champ vide = « Information non documentée ». Les valeurs structurées (RAM min, VRAM min…) restent non documentées :
+  seules les citations sont affichées, l'utilisateur lit les conditions de test.
+- Les fiches sans `schemaVersion` à jour sont relues automatiquement.
+
 ## Mise à jour
 - Au démarrage (hors tests), un thread synchronise en arrière-plan les fiches jamais synchronisées ou vieilles de plus de 7 jours
   (`CATALOG_AUTO_SYNC=false` pour désactiver). Le serveur doit pouvoir joindre `huggingface.co` (Render : oui).

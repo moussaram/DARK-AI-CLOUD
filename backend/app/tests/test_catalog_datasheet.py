@@ -55,3 +55,40 @@ def test_seed_is_valid_and_unique():
     slugs = [make_slug(r) for r in repos]
     assert len(slugs) == len(set(slugs))
     assert {c for c, _, _ in SEED} == {"code", "text", "image", "video"}
+
+
+CARD = """# Wan
+Wan is designed for text-to-video and image-to-video generation. It supports 480P and 720P videos.
+
+| Model | GPU | VRAM |
+|---|---|---|
+| T2V-1.3B | RTX 4090 | 8.19 GB |
+
+It generates a 5-second 480P video at 16 fps (81 frames). Works with diffusers and ComfyUI; FP8 weights exist.
+```
+pip install vllm 40 GB
+```
+"""
+
+
+def test_card_extraction_quotes_only_what_the_source_says():
+    c = build_datasheet(API, CARD)["card"]
+    assert c["hardwareExcerpts"] == ["Model: T2V-1.3B · GPU: RTX 4090 · VRAM: 8.19 GB"]
+    assert c["mentionedResolutions"] == ["480P", "720P"] and c["mentionedFps"] == ["16 fps"]
+    assert c["mentionedFrames"] == ["81 frames"] and c["mentionedDurations"] == ["5-second"]
+    assert c["mentionedEngines"] == ["ComfyUI", "Diffusers"]  # « vllm » n'apparaît que dans un bloc de code : ignoré
+    assert c["mentionedQuantizations"] == ["FP8"]
+
+
+def test_silent_source_gives_no_extraction():
+    c = build_datasheet(API, "Un modèle de langage.")["card"]
+    assert all(v is None for v in c.values())
+    d = build_datasheet(API, None)
+    assert all(v is None for v in d["card"].values()) and d["licenseExcerpts"] is None
+
+
+def test_license_excerpts_are_verbatim_sentences():
+    text = "Intro text that is long enough. You may not use the Materials commercially if monthly active users exceed 700 million."
+    d = build_datasheet(API, None, text, ["Acme/Model-7B-Instruct-GGUF"])
+    assert d["licenseExcerpts"] == ["You may not use the Materials commercially if monthly active users exceed 700 million."]
+    assert d["officialQuantizedRepos"] == ["Acme/Model-7B-Instruct-GGUF"] and d["schemaVersion"] == 2

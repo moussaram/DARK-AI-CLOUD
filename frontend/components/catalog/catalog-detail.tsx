@@ -36,6 +36,19 @@ function Row({ label, value, note }: { label: string; value: ReactNode; note?: s
   );
 }
 
+function Quotes({ items }: { items: string[] | null | undefined }) {
+  if (!items || items.length === 0) return <>{ND}</>;
+  return (
+    <ul className="space-y-1.5">
+      {items.map((q) => (
+        <li key={q} className="border-l-2 border-ink-500 pl-3 text-slate-300">
+          « {q} »
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const gb = (v: number | null | undefined) => (v === null || v === undefined ? ND : `${v} Go`);
 
 export function CatalogDetail({ slug, backHref = '/catalog' }: { slug: string; backHref?: string }) {
@@ -100,10 +113,15 @@ function Sheet({ entry }: { entry: CatalogEntry }) {
             note={d.descriptionNote} />
           <Row label="Fonctionnalités et capacités" value={listOrND(d.declaredTasks)}
             note={d.declaredTasks ? 'Tâches déclarées dans les métadonnées Hugging Face' : null} />
-          <Row label="Cas d'usage" value={ND} note="Non publié sous forme structurée : consulter la model card officielle." />
+          <Row label="Cas d'usage" value={<Quotes items={d.card?.useCaseExcerpts} />}
+            note={d.card?.useCaseExcerpts ? 'Citations de la model card officielle' : 'La model card ne les indique pas explicitement.'} />
           {isMedia && <Row label="Classes de pipeline" value={listOrND(d.pipelineClasses)} />}
-          {isMedia && <Row label="Résolutions, durées, fréquence d'images" value={ND}
-            note="Non fournis par les métadonnées Hugging Face : consulter la model card officielle." />}
+          {isMedia && <Row label="Résolutions mentionnées" value={listOrND(d.card?.mentionedResolutions)} />}
+          {isMedia && <Row label="Fréquence d'images mentionnée" value={listOrND(d.card?.mentionedFps)} />}
+          {isMedia && <Row label="Nombre d'images (frames) mentionné" value={listOrND(d.card?.mentionedFrames)} />}
+          {isMedia && entry.category === 'video' && <Row label="Durées mentionnées" value={listOrND(d.card?.mentionedDurations)} />}
+          {isMedia && <Row label="Capacités et paramètres (citations)" value={<Quotes items={d.card?.mediaExcerpts} />}
+            note={d.card?.mediaExcerpts ? 'Citations de la model card officielle, sans interprétation' : null} />}
         </Section>
 
         <Section title="Architecture et taille">
@@ -121,8 +139,18 @@ function Sheet({ entry }: { entry: CatalogEntry }) {
             note={d.weightsSizeGb != null ? `Somme des ${d.weightsFileCount} fichier(s) de poids du dépôt` : null} />
           <Row label="Stockage total du dépôt" value={gb(d.repoStorageGb)} />
           <Row label="Formats de fichiers" value={listOrND(d.weightsFormats)} />
-          <Row label="Quantifications disponibles" value={ND}
-            note="Les dépôts quantifiés officiels ne sont pas recensés automatiquement." />
+          <Row label="Modèle de base" value={orND(d.baseModel)} />
+          <Row label="Dépôts quantifiés officiels"
+            value={d.officialQuantizedRepos ? (
+              <ul className="space-y-1">
+                {d.officialQuantizedRepos.map((r) => (
+                  <li key={r}><a className="font-mono text-blue-300 underline" href={`https://huggingface.co/${r}`} target="_blank" rel="noreferrer noopener">{r}</a></li>
+                ))}
+              </ul>
+            ) : ND}
+            note="Dépôts de la même organisation déclarés comme quantifiés de ce modèle" />
+          <Row label="Quantifications mentionnées" value={listOrND(d.card?.mentionedQuantizations)}
+            note={d.card?.mentionedQuantizations ? 'Termes présents dans la model card' : null} />
         </Section>
 
         <Section title="Ressources nécessaires">
@@ -132,6 +160,8 @@ function Sheet({ entry }: { entry: CatalogEntry }) {
           <Row label="GPU compatible" value={orND(req?.gpu)} />
           <Row label="VRAM minimale" value={gb(req?.vramMinGb)} />
           <Row label="VRAM recommandée" value={gb(req?.vramRecommendedGb)} />
+          <Row label="Mentions matérielles de la model card" value={<Quotes items={d.card?.hardwareExcerpts} />}
+            note={d.card?.hardwareExcerpts ? "Citations : conditions de test et unités propres à l'éditeur" : "L'éditeur ne publie pas d'exigences matérielles dans la model card."} />
           <Row label="Espace disque nécessaire" value={gb(req?.diskGb)} note={req?.diskGb != null ? 'Taille des poids ; hors cache et fichiers temporaires' : null} />
           {req?.lowerBoundMemoryGb != null && (
             <Row label="Borne inférieure de mémoire" value={`≥ ${req.lowerBoundMemoryGb} Go`}
@@ -141,10 +171,14 @@ function Sheet({ entry }: { entry: CatalogEntry }) {
 
         <Section title="Moteurs, licence et commercial">
           <Row label="Moteurs d'inférence compatibles" value={listOrND(d.engines)} note={d.enginesNote} />
+          <Row label="Moteurs cités par l'éditeur" value={listOrND(d.card?.mentionedEngines)}
+            note={d.card?.mentionedEngines ? 'Présents dans le texte de la model card' : null} />
           <Row label="Licence exacte" value={orND(lic?.name)} note={lic?.spdx && lic.spdx !== lic.name ? `Identifiant : ${lic.spdx}` : null} />
           <Row label="Texte de la licence"
             value={lic?.url ? <a className="text-blue-300 underline" href={lic.url} target="_blank" rel="noreferrer noopener">{lic.url}</a> : ND} />
           <Row label="Utilisation commerciale" value={commercialLabel[lic?.commercialUse ?? 'unknown']} />
+          <Row label="Conditions citées dans la licence" value={<Quotes items={d.licenseExcerpts} />}
+            note={d.licenseExcerpts ? 'Phrases du texte de licence officiel (extraits : lire le texte complet avant toute commercialisation)' : null} />
         </Section>
 
         <Section title="Statut et tarification">

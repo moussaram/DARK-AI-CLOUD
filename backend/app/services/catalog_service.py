@@ -5,6 +5,7 @@ reste `None` : l'interface affiche « Information non documentée ». Rien n'est
 Le seul calcul est la somme des tailles de fichiers de poids listées par Hugging Face."""
 import hashlib
 import logging
+import re
 import threading
 from datetime import timedelta
 
@@ -17,7 +18,7 @@ from app.core.time import utcnow
 from app.data.catalog_seed import SEED
 from app.database.models import CatalogEntry, Model
 from app.schemas.models import HF_REPO
-from app.services.catalog_datasheet import build_datasheet, make_slug  # noqa: F401
+from app.services.catalog_datasheet import PERMISSIVE, SCHEMA_VERSION, build_datasheet, make_slug  # noqa: F401
 
 logger = logging.getLogger(__name__)
 STATUS_FR = {"registered": "Enregistré", "verifying": "Vérification", "downloading": "Téléchargement en cours",
@@ -57,25 +58,57 @@ def add_entry(db: Session, repo: str, category: str, family: str) -> CatalogEntr
     return entry
 
 
-def _fetch(client: httpx.Client, repo: str) -> tuple[str, dict | None, str | None]:
-    """→ (état, API, README). Un 401/403/404 sur l'API signifie : dépôt introuvable ou inaccessible."""
+def _license_path(repo: str, link: str | None) -> list[str]:
+    """Chemins (sur l'hôte Hugging Face configuré uniquement) où lire le texte de licence. Jamais d'hôte externe."""
+    paths: list[str] = []
+    if link and not link.startswith("http"):
+        paths.append(f"/{repo}/raw/main/{link.lstrip('/')}")
+    elif link:
+        m = re.match(rf"^https://huggingface\.co(/{re.escape(repo)})/blob/(.+)$", link)
+        if m:
+            paths.append(f"{m.group(1)}/raw/{m.group(2)}")
+    paths += [f"/{repo}/raw/main/{name}" for name in ("LICENSE", "LICENSE.md", "LICENSE.txt")]
+    return list(dict.fromkeys(paths))
+
+
+def _text(client: httpx.Client, path: str) -> str | None:
+    try:
+        r = client.get(path)
+    except httpx.HTTPError:
+        return None  # un extrait manquant n'invalide jamais la fiche
+    return r.text[:300_000] if r.status_code == 200 else None
+
+
+def _fetch(client: httpx.Client, repo: str):
+    """→ (état, API, README, licence, dépôts quantifiés). 401/403/404 sur l'API : dépôt introuvable ou inaccessible."""
     response = client.get(f"/api/models/{repo}", params={"blobs": "true"})
     if response.status_code in (401, 403, 404):
-        return "not_found", None, None
+        return "not_found", None, None, None, None
     response.raise_for_status()
-    readme = None
+    api = response.json()
+    readme = _text(client, f"/{repo}/raw/main/README.md")
+    card = api.get("cardData") or {}
+    spdx = card.get("license")
+    license_text = None
+    if spdx not in PERMISSIVE:  # le texte d'une licence Apache/MIT n'apporte rien ; les autres portent les conditions
+        for path in _license_path(repo, card.get("license_link")):
+            license_text = _text(client, path)
+            if license_text:
+                break
+    quantized = None
     try:
-        r = client.get(f"/{repo}/raw/main/README.md")
-        if r.status_code == 200:
-            readme = r.text
-    except httpx.HTTPError:
-        pass  # la fiche reste valable sans extrait de model card
-    return "synced", response.json(), readme
+        q = client.get("/api/models", params={"filter": f"base_model:quantized:{repo}", "author": repo.split("/", 1)[0],
+                                              "limit": "50"})
+        if q.status_code == 200 and isinstance(q.json(), list):
+            quantized = [m["id"] for m in q.json() if isinstance(m, dict) and "id" in m] or None
+    except (httpx.HTTPError, ValueError):
+        pass
+    return "synced", api, readme, license_text, quantized
 
 
 def sync_entry(db: Session, entry: CatalogEntry, client: httpx.Client) -> str:
     try:
-        state, api, readme = _fetch(client, entry.repo)
+        state, api, readme, license_text, quantized = _fetch(client, entry.repo)
     except (httpx.HTTPError, ValueError) as exc:
         entry.sync_status, entry.sync_error = "error", f"{type(exc).__name__}"
         db.commit()
@@ -83,7 +116,7 @@ def sync_entry(db: Session, entry: CatalogEntry, client: httpx.Client) -> str:
     if state == "not_found":
         entry.sync_status, entry.sync_error = "not_found", "Dépôt introuvable ou inaccessible sur Hugging Face."
     else:
-        entry.datasheet = build_datasheet(api, readme)
+        entry.datasheet = build_datasheet(api, readme, license_text, quantized)
         entry.sync_status, entry.sync_error, entry.synced_at = "synced", None, utcnow()
     db.commit()
     return entry.sync_status
@@ -110,7 +143,8 @@ def sync_all(session_factory, base_url: str, token: str | None = None, only_stal
             entries = db.scalars(select(CatalogEntry).order_by(CatalogEntry.category, CatalogEntry.family, CatalogEntry.repo)).all()
             if only_stale_days is not None:
                 limit = utcnow() - timedelta(days=only_stale_days)
-                entries = [e for e in entries if e.synced_at is None or e.synced_at < limit]
+                entries = [e for e in entries if e.synced_at is None or e.synced_at < limit
+                           or (e.datasheet or {}).get("schemaVersion") != SCHEMA_VERSION]
             _progress.update(running=True, done=0, total=len(entries))
             for entry in entries:
                 sync_entry(db, entry, client)

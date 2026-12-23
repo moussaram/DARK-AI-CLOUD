@@ -337,6 +337,21 @@ export interface CatalogDatasheet {
     lowerBoundMemoryGb: number | null;
   };
   sourceUrl?: string | null;
+  // Citations littérales de la model card / de la licence : jamais interprétées.
+  card?: {
+    hardwareExcerpts: string[] | null;
+    useCaseExcerpts: string[] | null;
+    mediaExcerpts: string[] | null;
+    mentionedResolutions: string[] | null;
+    mentionedFps: string[] | null;
+    mentionedFrames: string[] | null;
+    mentionedDurations: string[] | null;
+    mentionedEngines: string[] | null;
+    mentionedQuantizations: string[] | null;
+  };
+  licenseExcerpts?: string[] | null;
+  baseModel?: string | null;
+  officialQuantizedRepos?: string[] | null;
 }
 
 export interface CatalogEntry {
