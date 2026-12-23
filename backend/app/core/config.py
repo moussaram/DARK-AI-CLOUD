@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     def _check_production_secret(self) -> "Settings":
         if self.app_env == "production" and (self.secret_key == _DEV_SECRET or len(self.secret_key) < 32):
             raise ValueError("SECRET_KEY doit être défini (32 caractères minimum) en production")
+        if self.app_env == "production" and any(h in self.database_url for h in ("@localhost", "@127.0.0.1")):
+            raise ValueError("DATABASE_URL n'est pas défini : en production, indiquez l'URL de la base PostgreSQL "
+                             "(sur Render : « Internal Database URL »)")
         return self
 
     @property
