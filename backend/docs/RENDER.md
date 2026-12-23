@@ -3,6 +3,9 @@
 Le Dockerfile est dans `backend/` (pas à la racine) : Render doit donc être configuré avec ce chemin, sinon
 l'erreur `failed to read dockerfile: open Dockerfile: no such file or directory` apparaît.
 
+## Option 0 — aucune configuration (Dockerfile racine)
+Un `Dockerfile` à la racine du dépôt construit le backend (`COPY backend/…`, le frontend n'est pas envoyé). Un service Render laissé par défaut (Root Directory vide, Dockerfile Path `./Dockerfile`) fonctionne donc tel quel. Un `render.yaml` ne s'applique PAS à un service déjà créé : il faut soit ce Dockerfile racine, soit modifier les réglages du service (options ci-dessous).
+
 ## Option 1 — Blueprint (recommandé)
 `render.yaml` (racine du dépôt) crée l'API, PostgreSQL et Key Value (Redis). Dans Render : **New → Blueprint**,
 choisir le dépôt. Il utilise `dockerfilePath: ./backend/Dockerfile` et `dockerContext: ./backend`

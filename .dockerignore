@@ -1,0 +1,17 @@
+# Contexte = racine du dépôt : on n'envoie que ce qui sert au backend.
+*
+!backend
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/storage
+backend/app/tests
+backend/requirements-dev.txt
+backend/pytest.ini
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/*.safetensors
+**/*.gguf
+**/*.bin
+**/*.pt
