@@ -4,6 +4,8 @@ from pathlib import Path
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core import dburl
+
 _DEV_SECRET = "change-me-in-development-only"
 
 
@@ -14,6 +16,8 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     secret_key: str = _DEV_SECRET
     database_url: str = "postgresql+psycopg://darkai:darkai@localhost:5432/darkai"
+    # Optionnel : URL directe (sans pooler) pour Alembic. Par défaut déduite de DATABASE_URL (Neon : sans « -pooler »).
+    migration_database_url: str | None = None
     redis_url: str = "redis://localhost:6379/0"
     cors_origins: str = "http://localhost:3000"
     ollama_base_url: str = "http://localhost:11434"
@@ -51,23 +55,24 @@ class Settings(BaseSettings):
             raise ValueError("APP_ENV doit valoir development, test ou production")
         return value
 
-    @field_validator("database_url")
+    @field_validator("database_url", "migration_database_url")
     @classmethod
-    def _normalize_database_url(cls, value: str) -> str:
-        """Render/Heroku fournissent « postgres:// » ou « postgresql:// » : on force le pilote psycopg 3 installé."""
-        for prefix in ("postgres://", "postgresql://"):
-            if value.startswith(prefix):
-                return "postgresql+psycopg://" + value[len(prefix):]
-        return value
+    def _prepare_database_url(cls, value: str | None) -> str | None:
+        """Neon/Render/Heroku : « postgres(ql):// » → psycopg 3 ; Neon : TLS exigé (sslmode=require)."""
+        return None if value is None else dburl.prepare(value)
 
     @model_validator(mode="after")
     def _check_production_secret(self) -> "Settings":
         if self.app_env == "production" and (self.secret_key == _DEV_SECRET or len(self.secret_key) < 32):
             raise ValueError("SECRET_KEY doit être défini (32 caractères minimum) en production")
-        if self.app_env == "production" and any(h in self.database_url for h in ("@localhost", "@127.0.0.1")):
+        if self.app_env == "production" and dburl.is_local(self.database_url):
             raise ValueError("DATABASE_URL n'est pas défini : en production, indiquez l'URL de la base PostgreSQL "
                              "(sur Render : « Internal Database URL »)")
         return self
+
+    @property
+    def alembic_database_url(self) -> str:
+        return self.migration_database_url or dburl.direct_url(self.database_url)
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -42,7 +42,7 @@ docker build -f backend/Dockerfile backend      # depuis la racine du dépôt
 
 ## Erreur « connection to server at 127.0.0.1, port 5432 failed »
 `DATABASE_URL` n'est pas défini sur le service (le backend retombe sur localhost). Créer une base PostgreSQL Render
-(New → PostgreSQL), puis dans le service web → Environment : `DATABASE_URL` = **Internal Database URL** de cette base.
+puis `DATABASE_URL` = URL de la base. Base gratuite : **Neon**, voir `docs/NEON.md`.
 Variables minimales : `APP_ENV=production`, `SECRET_KEY` (≥ 32 caractères), `DATABASE_URL`, `CORS_ORIGINS`,
 `FRONTEND_BASE_URL`. `REDIS_URL` est recommandé (limites de débit) mais l'API démarre sans Redis. En production,
 l'API refuse maintenant de démarrer avec un message clair si `DATABASE_URL` pointe sur localhost.
