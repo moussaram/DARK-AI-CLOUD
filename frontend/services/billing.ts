@@ -21,10 +21,15 @@ export function listTransactions(): Promise<ServiceResult<Transaction[]>> {
 // et n'affiche jamais de succès sans confirmation du serveur.
 // Aucun fournisseur de paiement n'est configuré côté backend : les crédits sont ajoutés par un
 // administrateur. Cette action n'a donc pas de route et n'affiche jamais de faux succès.
-export function requestTopUp(amount: number, method: string) {
+export interface TopUpResult {
+  checkout_url?: string;
+  transaction_id?: string;
+}
+
+export function requestTopUp(amount: number, method: string): Promise<TopUpResult> {
   void amount;
   void method;
-  return act(async () =>
+  return act<TopUpResult>(async () =>
     unavailable(
       "Le paiement en ligne n'est pas encore disponible. Les crédits sont ajoutés par un administrateur.",
     ),
