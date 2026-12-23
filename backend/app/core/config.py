@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     storage_dir: Path = Path("./storage")
     hf_token: str | None = None  # secret serveur (jamais exposé, jamais journalisé)
     hf_base_url: str = "https://huggingface.co"
+    catalog_auto_sync: bool = True  # lit les fiches des modèles sur Hugging Face au démarrage (hors tests)
     ollama_models_dir: Path | None = None  # dossier des modèles d'Ollama, si accessible (vérification d'espace disque)
     disk_margin_gb: float = 2.0
     # Si le moteur d'IA tourne sur une AUTRE machine (ou dans un conteneur limité), déclarer ses ressources :

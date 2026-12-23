@@ -5,7 +5,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import account, auth, chat, health, keys, media, models, playground, wallet
+from app.api.routes import account, auth, catalog, chat, health, keys, media, models, playground, wallet
+from app.api.routes.admin import catalog as admin_catalog
 from app.api.routes.admin import infrastructure as admin_infra
 from app.api.routes.admin import model_manager as admin_manager
 from app.api.routes.admin import models as admin_models
@@ -43,6 +44,15 @@ def create_app() -> FastAPI:
                     bootstrap_admin(db, settings)
             except Exception:  # noqa: BLE001
                 logging.getLogger(__name__).warning("Bootstrap administrateur impossible (base non migrée ?)")
+            if settings.catalog_auto_sync:  # fiches officielles : mise à jour en arrière-plan, au plus une fois par semaine
+                import threading
+
+                from app.database.session import get_session_factory
+                from app.services.catalog_service import sync_all
+
+                token = settings.hf_token
+                threading.Thread(target=sync_all, args=(get_session_factory(), settings.hf_base_url, token, 7),
+                                 daemon=True).start()
         yield
 
     app = FastAPI(
@@ -77,6 +87,8 @@ def create_app() -> FastAPI:
     app.include_router(account.router)
     app.include_router(keys.router)
     app.include_router(models.router)
+    app.include_router(catalog.router)
+    app.include_router(admin_catalog.router)
     app.include_router(chat.router)
     app.include_router(playground.router)
     app.include_router(media.router)
