@@ -24,6 +24,7 @@ def test_documented_fields_are_copied_and_summed():
     assert d["weightsSizeGb"] == 7.5 and d["weightsFileCount"] == 2 and d["precisions"] == ["BF16"]
     assert d["license"]["commercialUse"] == "yes" and d["engines"] == ["transformers"]
     assert d["description"] == "Acme est un modèle.\n\nSecond paragraphe."
+    assert d["declaredTasks"] == ["text-generation"] and d["pipelineClasses"] is None
     assert d["repoUrl"] == "https://huggingface.co/Acme/Model-7B-Instruct"
 
 

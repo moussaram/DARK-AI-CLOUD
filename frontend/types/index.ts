@@ -294,3 +294,65 @@ export interface CleanupResult {
   mediaJobsPurged: number;
   orphansRemoved: number;
 }
+
+/* ---------- Catalogue : une fiche par version de modèle (données Hugging Face) ---------- */
+// Toute valeur absente est null : l'interface affiche « Information non documentée ».
+export interface CatalogDatasheet {
+  officialName?: string | null;
+  organization?: string | null;
+  repo?: string | null;
+  repoUrl?: string | null;
+  releasedAt?: string | null;
+  releasedNote?: string | null;
+  lastModified?: string | null;
+  gated?: boolean;
+  pipelineTag?: string | null;
+  libraryName?: string | null;
+  tags?: string[] | null;
+  declaredTasks?: string[] | null;
+  pipelineClasses?: string[] | null;
+  description?: string | null;
+  descriptionNote?: string | null;
+  architecture?: string | null;
+  modelType?: string | null;
+  architectureDetails?: Record<string, number> | null;
+  parametersBillion?: number | null;
+  precisions?: string[] | null;
+  contextLength?: number | null;
+  weightsSizeGb?: number | null;
+  weightsFileCount?: number | null;
+  weightsFormats?: string[] | null;
+  repoStorageGb?: number | null;
+  engines?: string[] | null;
+  enginesNote?: string | null;
+  license?: { spdx: string | null; name: string | null; url: string | null; commercialUse: 'yes' | 'no' | 'unknown' };
+  requirements?: {
+    ramMinGb: number | null;
+    ramRecommendedGb: number | null;
+    cpu: string | null;
+    gpu: string | null;
+    vramMinGb: number | null;
+    vramRecommendedGb: number | null;
+    diskGb: number | null;
+    lowerBoundMemoryGb: number | null;
+  };
+  sourceUrl?: string | null;
+}
+
+export interface CatalogEntry {
+  id: string;
+  slug: string;
+  category: ModelCategory;
+  family: string;
+  name: string;
+  repo: string;
+  datasheet: CatalogDatasheet;
+  installationStatus: string;
+  deploymentStatus: string;
+  registryModelId: string | null;
+  pricing: ModelPricing | null;
+  // Champs réservés à l'administrateur
+  syncStatus?: 'pending' | 'synced' | 'not_found' | 'error';
+  syncError?: string | null;
+  syncedAt?: string | null;
+}

@@ -7,6 +7,8 @@ WEIGHT_SUFFIXES = (".safetensors", ".gguf", ".onnx")
 # Licences dont l'usage commercial est établi par leur identifiant SPDX ; toute autre : « unknown » (texte à lire).
 PERMISSIVE = {"apache-2.0", "mit", "bsd-2-clause", "bsd-3-clause"}
 NON_COMMERCIAL_PREFIX = ("cc-by-nc",)
+TASK_TAGS = {"text-generation", "text-to-image", "image-to-image", "inpainting", "text-to-video", "image-to-video",
+             "video-to-video", "image-text-to-text", "text2text-generation", "conversational"}
 
 
 def make_slug(repo: str) -> str:
@@ -70,6 +72,9 @@ def build_datasheet(api: dict, readme: str | None) -> dict:
         "pipelineTag": api.get("pipeline_tag"),
         "libraryName": api.get("library_name"),
         "tags": [t for t in tags if ":" not in t][:30],
+        # Tâches déclarées par Hugging Face (ex. text-to-image, inpainting, image-to-video) et classes de pipeline diffusers.
+        "declaredTasks": sorted({t for t in [api.get("pipeline_tag"), *tags] if t in TASK_TAGS}) or None,
+        "pipelineClasses": [t.split(":", 1)[1] for t in tags if t.startswith("diffusers:")] or None,
         "description": _clean_readme(readme) if readme else None,
         "descriptionNote": "Extrait de la model card officielle (langue d'origine)" if readme else None,
         "architecture": ", ".join(cfg.get("architectures") or []) or cfg.get("model_type"),

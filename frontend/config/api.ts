@@ -76,3 +76,14 @@ export const endpoints = {
     contact: '/api/v1/contact', // absent du backend
   },
 } as const;
+
+// Catalogue de fiches techniques (public : lecture seule, sans cookie de session).
+export const catalogEndpoints = {
+  list: '/api/v1/catalog',
+  detail: (slug: string) => `/api/v1/catalog/${encodeURIComponent(slug)}`,
+  admin: '/api/v1/admin/catalog',
+  adminSync: '/api/v1/admin/catalog/sync',
+  adminSyncStatus: '/api/v1/admin/catalog/sync/status',
+  adminAdd: '/api/v1/admin/catalog/entries',
+  adminRegister: (slug: string) => `/api/v1/admin/catalog/${encodeURIComponent(slug)}/register`,
+};

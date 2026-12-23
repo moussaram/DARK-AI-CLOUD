@@ -5,7 +5,7 @@ export const siteConfig = {
     "Une infrastructure de modèles d'intelligence artificielle conçue pour les développeurs : texte, code, image et vidéo via une API unique.",
   mainNav: [
     { label: 'Accueil', href: '/' },
-    { label: 'Modèles IA', href: '/models' },
+    { label: 'Modèles IA', href: '/catalog' },
     { label: 'Tarification', href: '/pricing' },
     { label: 'Documentation', href: '/docs' },
     { label: 'À propos', href: '/about' },
@@ -14,7 +14,7 @@ export const siteConfig = {
     {
       title: 'Produit',
       links: [
-        { label: 'Modèles IA', href: '/models' },
+        { label: 'Modèles IA', href: '/catalog' },
         { label: 'Tarification', href: '/pricing' },
         { label: 'Documentation', href: '/docs' },
         { label: 'Espace démo', href: '/dashboard' },
