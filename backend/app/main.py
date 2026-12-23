@@ -35,6 +35,14 @@ def create_app() -> FastAPI:
                     recover_media(db)
             except Exception:  # noqa: BLE001
                 logging.getLogger(__name__).warning("Récupération des tâches impossible (base indisponible ?)")
+            try:  # premier administrateur (après migrations) ; n'empêche jamais le démarrage
+                from app.database.session import get_session_factory
+                from app.services.admin_bootstrap import bootstrap_admin
+
+                with get_session_factory()() as db:
+                    bootstrap_admin(db, settings)
+            except Exception:  # noqa: BLE001
+                logging.getLogger(__name__).warning("Bootstrap administrateur impossible (base non migrée ?)")
         yield
 
     app = FastAPI(

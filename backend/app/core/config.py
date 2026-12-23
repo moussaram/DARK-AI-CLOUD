@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core import dburl
@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://darkai:darkai@localhost:5432/darkai"
     # Optionnel : URL directe (sans pooler) pour Alembic. Par défaut déduite de DATABASE_URL (Neon : sans « -pooler »).
     migration_database_url: str | None = None
+    # Création du PREMIER administrateur au démarrage (offres sans accès Shell). Voir docs/ADMIN_BOOTSTRAP.md.
+    # À supprimer des variables d'environnement une fois le compte créé.
+    admin_bootstrap_email: str | None = None
+    admin_bootstrap_name: str = "Administrateur"
+    admin_bootstrap_password: SecretStr | None = None
     redis_url: str = "redis://localhost:6379/0"
     cors_origins: str = "http://localhost:3000"
     ollama_base_url: str = "http://localhost:11434"
