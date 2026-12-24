@@ -68,3 +68,14 @@ def test_admin_sees_all_and_can_register_synced_entry(admin, db_factory):
 def test_add_entry_validates_repo(admin):
     bad = admin.post("/api/v1/admin/catalog/entries", json={"repo": "no-slash", "category": "text", "family": "X"}, headers=ORIGIN)
     assert bad.status_code == 422
+
+
+def test_list_uses_constant_number_of_queries(client, db_factory):
+    from sqlalchemy import event
+
+    run_sync(db_factory)
+    engine = db_factory.kw["bind"]
+    statements = []
+    event.listen(engine, "before_cursor_execute", lambda *a: statements.append(a[2]))
+    assert client.get("/api/v1/catalog").status_code == 200
+    assert len(statements) <= 4, statements  # pas de requête par fiche (N+1)

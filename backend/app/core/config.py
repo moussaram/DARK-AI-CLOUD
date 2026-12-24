@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -7,6 +8,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core import dburl
 
 _DEV_SECRET = "change-me-in-development-only"
+
+
+def _is_loopback(url: str) -> bool:
+    host = url.split("://", 1)[-1].split("/", 1)[0].rsplit("@", 1)[-1].split(":", 1)[0]
+    return host in {"localhost", "127.0.0.1", "::1", "[::1]", "ollama"}  # « ollama » : service Docker Compose interne
 
 
 class Settings(BaseSettings):
@@ -25,7 +31,8 @@ class Settings(BaseSettings):
     admin_bootstrap_password: SecretStr | None = None
     redis_url: str = "redis://localhost:6379/0"
     cors_origins: str = "http://localhost:3000"
-    ollama_base_url: str = "http://localhost:11434"
+    ollama_base_url: str = "http://localhost:11434"  # serveur d'inférence : local OU distant (https + jeton)
+    engine_auth_token: str | None = None  # jeton Bearer attendu par le reverse proxy devant le serveur d'inférence
     storage_dir: Path = Path("./storage")
     hf_token: str | None = None  # secret serveur (jamais exposé, jamais journalisé)
     hf_base_url: str = "https://huggingface.co"
@@ -74,7 +81,15 @@ class Settings(BaseSettings):
         if self.app_env == "production" and dburl.is_local(self.database_url):
             raise ValueError("DATABASE_URL n'est pas défini : en production, indiquez l'URL de la base PostgreSQL "
                              "(sur Render : « Internal Database URL »)")
+        if self.app_env == "production" and self.ollama_base_url.startswith("http://") and not _is_loopback(self.ollama_base_url):
+            raise ValueError("OLLAMA_BASE_URL : un serveur d'inférence distant doit utiliser https:// (le jeton et les "
+                             "requêtes ne doivent pas circuler en clair)")
         return self
+
+    @property
+    def on_render(self) -> bool:
+        """Vrai sur Render : disque éphémère, aucun GPU. Les poids ne doivent jamais y être téléchargés."""
+        return os.environ.get("RENDER", "").lower() == "true"
 
     @property
     def alembic_database_url(self) -> str:

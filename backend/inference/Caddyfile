@@ -1,0 +1,12 @@
+# Passerelle HTTPS devant Ollama : refuse toute requête sans le jeton Bearer (variables d'environnement Caddy).
+{$INFERENCE_DOMAIN} {
+	@authorized header Authorization "Bearer {$ENGINE_TOKEN}"
+	handle @authorized {
+		reverse_proxy ollama:11434 {
+			flush_interval -1
+		}
+	}
+	handle {
+		respond "Unauthorized" 401
+	}
+}

@@ -6,8 +6,15 @@ import { categoryMeta } from '@/config/site';
 import { useService } from '@/hooks/use-service';
 import { reportActionError } from '@/lib/notify';
 import { validateHfRepo, validateModelId } from '@/lib/validation';
-import { listManagedModels, registerManagedModel, runManagerAction } from '@/services/admin';
-import type { ManagedModel, ManagerAction, ModelCategory } from '@/types';
+import {
+  getModelLogs,
+  getModelResources,
+  listManagedModels,
+  registerManagedModel,
+  runManagerAction,
+  setModelPublished,
+} from '@/services/admin';
+import type { ManagedModel, ManagerAction, ManagerCheck, ModelCategory, ModelLogs, ModelResources } from '@/types';
 import { DeployStatusBadge, DownloadStatusBadge } from '@/components/admin/badges';
 import { ResourcesPanel } from '@/components/admin/resources-panel';
 import { CategoryBadge } from '@/components/models/category';
@@ -26,6 +33,8 @@ const actionLabels: Record<ManagerAction, string> = {
   cancel: 'Annuler le téléchargement',
   deploy: 'Déployer',
   stop: 'Arrêter',
+  restart: 'Redémarrer',
+  test: 'Tester (inférence réelle)',
   delete: 'Supprimer',
 };
 
@@ -34,7 +43,9 @@ function availableActions(m: ManagedModel): ManagerAction[] {
   if (m.download.status === 'none' || m.download.status === 'failed' || m.download.status === 'cancelled') actions.push('download');
   if (m.download.status === 'downloading') actions.push('cancel');
   if (m.download.status === 'completed' && m.deploy !== 'deployed' && m.deploy !== 'deploying') actions.push('deploy');
+  if (m.download.status === 'completed' && m.deploy !== 'deploying') actions.push('test');
   if (m.deploy === 'deployed' || m.deploy === 'deploying') actions.push('stop');
+  if (m.deploy === 'deployed' || m.deploy === 'stopped') actions.push('restart');
   actions.push('delete');
   return actions;
 }
@@ -74,6 +85,8 @@ export default function ModelManagerPage() {
 
   const [pending, setPending] = useState<{ model: ManagedModel; action: ManagerAction } | null>(null);
   const [running, setRunning] = useState(false);
+  const [report, setReport] = useState<{ title: string; message: string; checks: ManagerCheck[] } | null>(null);
+  const [panel, setPanel] = useState<{ kind: 'logs' | 'resources'; model: ManagedModel; logs?: ModelLogs; res?: ModelResources } | null>(null);
 
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState<Form>(emptyForm);
@@ -84,8 +97,14 @@ export default function ModelManagerPage() {
   const execute = async (model: ManagedModel, action: ManagerAction) => {
     setRunning(true);
     try {
-      await runManagerAction(model.id, action);
-      push({ title: `${actionLabels[action]} : demande envoyée`, description: model.name, variant: 'success' });
+      const result = await runManagerAction(model.id, action);
+      const failedTest = action === 'test' && result.model?.lastTest?.ok === false;
+      if (result.checks?.length) setReport({ title: `${actionLabels[action]} : récapitulatif`, message: result.message, checks: result.checks });
+      push({
+        title: `${actionLabels[action]} : ${result.message || 'demande envoyée'}`,
+        description: model.name,
+        variant: failedTest ? 'error' : 'success',
+      });
       setPending(null);
       reload();
     } catch (e) {
@@ -99,6 +118,25 @@ export default function ModelManagerPage() {
   const request = (model: ManagedModel, action: ManagerAction) => {
     if (action === 'delete' || action === 'stop' || action === 'cancel') setPending({ model, action });
     else void execute(model, action);
+  };
+
+  const openPanel = async (model: ManagedModel, kind: 'logs' | 'resources') => {
+    try {
+      if (kind === 'logs') setPanel({ kind, model, logs: await getModelLogs(model.id) });
+      else setPanel({ kind, model, res: await getModelResources(model.id) });
+    } catch (e) {
+      reportActionError(push, e, kind === 'logs' ? 'Journaux' : 'Ressources');
+    }
+  };
+
+  const togglePublished = async (model: ManagedModel) => {
+    try {
+      await setModelPublished(model.id, !model.isPublic);
+      push({ title: model.isPublic ? 'Retiré du catalogue' : 'Publié dans le catalogue', description: model.name, variant: 'success' });
+      reload();
+    } catch (e) {
+      reportActionError(push, e, 'Publication');
+    }
   };
 
   const set = (key: keyof Form) => (e: { target: { value: string } }) => {
@@ -170,6 +208,21 @@ export default function ModelManagerPage() {
     },
     { key: 'deploy', header: 'Déploiement', render: (m) => <DeployStatusBadge status={m.deploy} /> },
     {
+      key: 'test',
+      header: 'Dernier test',
+      render: (m) =>
+        m.lastTest ? (
+          <div className="max-w-[220px] text-xs">
+            <p className={m.lastTest.ok ? 'text-emerald-300' : 'text-red-300'}>
+              {m.lastTest.ok ? 'Inférence réussie' : 'Échec'} · {m.lastTest.latencyMs ?? '—'} ms
+            </p>
+            <p className="truncate text-slate-500">{m.lastTest.ok ? m.lastTest.output : m.lastTest.error}</p>
+          </div>
+        ) : (
+          <span className="text-xs text-slate-500">Jamais testé</span>
+        ),
+    },
+    {
       key: 'actions',
       header: 'Actions',
       render: (m) => (
@@ -184,6 +237,13 @@ export default function ModelManagerPage() {
               {actionLabels[action]}
             </Button>
           ))}
+          {m.deploy === 'deployed' && (
+            <Button size="sm" variant="secondary" onClick={() => togglePublished(m)}>
+              {m.isPublic ? 'Retirer du catalogue' : 'Publier'}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => openPanel(m, 'logs')}>Journaux</Button>
+          <Button size="sm" variant="ghost" onClick={() => openPanel(m, 'resources')}>Ressources</Button>
         </div>
       ),
     },
@@ -246,6 +306,81 @@ export default function ModelManagerPage() {
           </>
         }
       />
+
+      <Modal
+        open={Boolean(report)}
+        onClose={() => setReport(null)}
+        title={report?.title ?? ''}
+        description={report?.message}
+        footer={<Button variant="secondary" onClick={() => setReport(null)}>Fermer</Button>}
+      >
+        <ul className="space-y-2">
+          {report?.checks.map((c) => (
+            <li key={c.name} className="rounded-lg border border-ink-600 p-3 text-sm">
+              <span className={c.status === 'ok' ? 'text-emerald-300' : c.status === 'warning' ? 'text-amber-300' : 'text-red-300'}>
+                {c.status === 'ok' ? 'OK' : c.status === 'warning' ? 'Attention' : 'Bloquant'}
+              </span>{' '}
+              <span className="font-medium text-white">{c.name}</span>
+              <p className="mt-0.5 text-slate-400">{c.detail}</p>
+            </li>
+          ))}
+        </ul>
+      </Modal>
+
+      <Modal
+        open={Boolean(panel)}
+        onClose={() => setPanel(null)}
+        title={panel ? `${panel.kind === 'logs' ? 'Journaux' : 'Ressources'} : ${panel.model.name}` : ''}
+        footer={<Button variant="secondary" onClick={() => setPanel(null)}>Fermer</Button>}
+      >
+        {panel?.logs && (
+          <div className="space-y-4 text-sm">
+            <div>
+              <p className="mb-1 font-medium text-white">Événements</p>
+              {panel.logs.events.length === 0 && <p className="text-slate-500">Aucun événement.</p>}
+              <ul className="space-y-1">
+                {panel.logs.events.map((e, i) => (
+                  <li key={`${e.at}-${i}`} className="text-slate-300">
+                    <span className="font-mono text-xs text-slate-500">{e.at.slice(0, 19).replace('T', ' ')}</span> {e.action}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="mb-1 font-medium text-white">Téléchargements</p>
+              {panel.logs.downloads.length === 0 && <p className="text-slate-500">Aucun téléchargement.</p>}
+              <ul className="space-y-1">
+                {panel.logs.downloads.map((d, i) => (
+                  <li key={`${d.startedAt}-${i}`} className="text-slate-300">
+                    {d.status} · {d.progress} %{d.error ? ` · ${d.error}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+        {panel?.res && (
+          <div className="space-y-3 text-sm text-slate-300">
+            <p className="font-medium text-white">Modèles chargés dans le moteur (mémoire réellement occupée)</p>
+            {panel.res.loadedModels === null && <p className="text-slate-500">{panel.res.engineNote ?? 'Information non documentée'}</p>}
+            {panel.res.loadedModels?.length === 0 && <p className="text-slate-500">Aucun modèle chargé en mémoire.</p>}
+            <ul className="space-y-1">
+              {panel.res.loadedModels?.map((m) => (
+                <li key={m.name}>
+                  {m.name} : {m.sizeBytes != null ? `${(m.sizeBytes / 1e9).toFixed(2)} Go` : '—'} au total,{' '}
+                  {m.sizeVramBytes != null ? `${(m.sizeVramBytes / 1e9).toFixed(2)} Go en VRAM` : 'VRAM non indiquée'}
+                </li>
+              ))}
+            </ul>
+            <p className="font-medium text-white">Machine du backend</p>
+            <p>
+              RAM : {panel.res.backendHost.ramAvailableGb ?? '—'} / {panel.res.backendHost.ramTotalGb ?? '—'} Go · CPU :{' '}
+              {panel.res.backendHost.cpuCores ?? '—'} cœurs · GPU : {panel.res.backendHost.gpus.join(', ') || 'aucun'}
+            </p>
+            <p className="text-xs text-slate-500">{panel.res.hostNote}</p>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={addOpen}

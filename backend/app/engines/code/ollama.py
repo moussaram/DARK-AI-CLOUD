@@ -37,12 +37,15 @@ def _finish(data: dict) -> str:
 class OllamaEngine(InferenceEngine, ManagedEngine):
     key = "ollama"
 
-    def __init__(self, base_url: str, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(self, base_url: str, transport: httpx.AsyncBaseTransport | None = None, auth_token: str | None = None):
         self._base_url = base_url.rstrip("/")
         self._transport = transport
+        # Jeton du reverse proxy qui protège un serveur d'inférence distant : jamais journalisé ni renvoyé aux clients.
+        self._headers = {"Authorization": f"Bearer {auth_token}"} if auth_token else {}
 
     def _client(self, timeout: httpx.Timeout = _TIMEOUT) -> httpx.AsyncClient:
-        return httpx.AsyncClient(base_url=self._base_url, timeout=timeout, transport=self._transport)
+        return httpx.AsyncClient(base_url=self._base_url, timeout=timeout, transport=self._transport,
+                                 headers=self._headers)
 
     @staticmethod
     def _raise_for(response: httpx.Response, model: str) -> None:
@@ -153,6 +156,17 @@ class OllamaEngine(InferenceEngine, ManagedEngine):
             raise EngineUnavailableError("Le moteur d'inférence est injoignable.") from None
         except json.JSONDecodeError:
             raise EngineError("Réponse illisible du moteur d'inférence.") from None
+
+    async def running(self) -> list[dict]:
+        """Modèles actuellement chargés en mémoire et mémoire (RAM/VRAM) qu'ils occupent, d'après Ollama (/api/ps)."""
+        try:
+            async with self._client(httpx.Timeout(5.0)) as client:
+                response = await client.get("/api/ps")
+        except httpx.HTTPError:
+            raise EngineUnavailableError("Le moteur d'inférence est injoignable.") from None
+        self._raise_for(response, "")
+        return [{"name": m.get("name"), "sizeBytes": m.get("size"), "sizeVramBytes": m.get("size_vram"),
+                 "expiresAt": m.get("expires_at")} for m in response.json().get("models", [])]
 
     async def unload(self, model: str) -> None:
         """Décharge le modèle de la mémoire (keep_alive = 0)."""

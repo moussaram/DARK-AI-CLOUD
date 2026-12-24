@@ -20,6 +20,17 @@ def list_managed(_: User = Depends(require_admin), db: Session = Depends(get_db)
     return mgr.list_managed(db)
 
 
+@router.get("/{slug}/logs")
+def model_logs(slug: str, _: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return mgr.logs(db, get_model(db, slug))
+
+
+@router.get("/{slug}/resources")
+async def model_resources(slug: str, _: User = Depends(require_admin), db: Session = Depends(get_db),
+                          engines: Callable = Depends(get_engine_factory)):
+    return await mgr.resources(get_model(db, slug), engines)
+
+
 @router.post("/{slug}/{action}", response_model=ActionResultOut, response_model_by_alias=True)
 async def run_action(slug: str, action: ManagerAction, response: Response, admin: User = Depends(require_admin),
                      db: Session = Depends(get_db), engines: Callable = Depends(get_engine_factory),
@@ -37,6 +48,12 @@ async def run_action(slug: str, action: ManagerAction, response: Response, admin
         job = await mgr.start_download(db, admin, model, engines, runner, maker, hf)
         job_id, message = job.id, "Téléchargement lancé."
         response.status_code = 202
+    elif action == "restart":
+        report = await mgr.restart(db, admin, model, engines)
+        message = report.detail
+    elif action == "test":
+        result = await mgr.test_inference(db, admin, model, engines)
+        message = "Test d'inférence réussi." if result["ok"] else f"Test d'inférence échoué : {result['error']}"
     elif action == "cancel":
         mgr.cancel(db, admin, model, runner)
         message = "Annulation demandée."

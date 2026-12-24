@@ -4,7 +4,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_admin
-from app.api.routes.catalog import pricing_for
 from app.core.config import get_settings
 from app.database.models import CatalogEntry, User
 from app.database.models.model_registry import CommercialUse, ModelCategory, SourceProvider
@@ -32,7 +31,7 @@ def list_all(_: User = Depends(require_admin), db: Session = Depends(get_db)):
     """Toutes les entrées, y compris non synchronisées / introuvables (invisibles côté client)."""
     svc.ensure_seeded(db)
     q = select(CatalogEntry).order_by(CatalogEntry.category, CatalogEntry.family, CatalogEntry.repo)
-    return [svc.to_out(db, e, admin=True, pricing=pricing_for(db, e)) for e in db.scalars(q)]
+    return svc.render(db, list(db.scalars(q)), admin=True)
 
 
 @router.post("/sync", status_code=202)
@@ -55,7 +54,7 @@ def add_entry(body: EntryCreate, admin: User = Depends(require_admin), db: Sessi
     entry = svc.add_entry(db, body.repo.strip(), body.category.value, body.family.strip())
     audit_service.record(db, "catalog.add", actor_id=admin.id, target_type="catalog", target_id=entry.slug)
     db.commit()
-    return svc.to_out(db, entry, admin=True)
+    return svc.render(db, [entry], admin=True)[0]
 
 
 @router.post("/{slug}/register", status_code=201)

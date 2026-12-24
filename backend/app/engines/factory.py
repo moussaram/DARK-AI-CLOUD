@@ -7,7 +7,8 @@ from app.engines.code.ollama import OllamaEngine
 
 @lru_cache
 def _ollama() -> OllamaEngine:
-    return OllamaEngine(get_settings().ollama_base_url)
+    settings = get_settings()
+    return OllamaEngine(settings.ollama_base_url, auth_token=settings.engine_auth_token)
 
 
 def get_engine(key: str) -> InferenceEngine:

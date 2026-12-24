@@ -1,0 +1,36 @@
+# SERVEUR D'INFÉRENCE (à lancer sur la machine qui exécute les modèles : PC local, serveur distant, GPU loué).
+# Le backend DARK AI CLOUD (Render) ne télécharge ni n'exécute aucun modèle : il parle à ce serveur en HTTPS avec un jeton.
+#
+#   export ENGINE_TOKEN=$(openssl rand -hex 32)      # à copier dans ENGINE_AUTH_TOKEN côté backend
+#   export INFERENCE_DOMAIN=gpu.exemple.com          # nom DNS pointant vers cette machine (HTTPS automatique via Caddy)
+#   docker compose -f docker-compose.inference.yml up -d
+#
+# Ollama n'est JAMAIS publié directement : seul Caddy écoute (80/443) et refuse toute requête sans le jeton Bearer.
+# GPU NVIDIA : décommentez le bloc « deploy » (nécessite nvidia-container-toolkit). Sans GPU : exécution sur CPU.
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama   # volume PERSISTANT : un redémarrage ne retélécharge pas les modèles
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+  gateway:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [ollama]
+    ports: ["80:80", "443:443"]
+    environment:
+      INFERENCE_DOMAIN: ${INFERENCE_DOMAIN:?définir INFERENCE_DOMAIN}
+      ENGINE_TOKEN: ${ENGINE_TOKEN:?définir ENGINE_TOKEN}
+    volumes:
+      - ./inference/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+volumes:
+  ollama-models:
+  caddy-data:

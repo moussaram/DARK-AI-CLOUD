@@ -2,6 +2,7 @@
 verify / download / cancel / deploy / stop / delete, sur des moteurs de liste blanche."""
 import asyncio
 import logging
+import time
 import shutil
 import uuid
 from collections.abc import Callable
@@ -14,9 +15,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.core.time import utcnow
-from app.database.models import DownloadJob, Model, ModelDeployment, ModelFile, ModelVersion, User
+from app.database.models import AuditLog, DownloadJob, Model, ModelDeployment, ModelFile, ModelVersion, User
 from app.database.models.model_registry import CommercialUse, ModelStatus, SourceProvider
-from app.engines.base import EngineError, InferenceEngine, ManagedEngine
+from app.engines.base import ChatMessage, EngineError, GenerationParams, InferenceEngine, ManagedEngine
 from app.schemas.manager import ActionResultOut, CheckOut, DownloadState, ManagedModelOut
 from app.services import audit_service, hardware, model_health
 from app.services import resource_planner as planner
@@ -88,6 +89,15 @@ def preflight(model: Model, engines: Callable[[str], InferenceEngine], *, for_do
         add("Moteur", "ok", f"« {model.engine_key} » intégré.")
     except EngineError as exc:
         add("Moteur", "fail", str(exc))
+
+    settings_ = get_settings()
+    if settings_.on_render and for_download and model.source_provider == SourceProvider.HUGGINGFACE.value:
+        add("Hébergement", "fail", "Téléchargement local refusé : le disque de Render est éphémère et sans GPU. "
+                                   "Installez le modèle sur le serveur d'inférence (Ollama distant) et non sur le backend.")
+    elif settings_.on_render and model.source_provider == SourceProvider.OLLAMA.value and \
+            settings_.ollama_base_url.startswith(("http://localhost", "http://127.0.0.1")):
+        add("Serveur d'inférence", "fail", "Aucun serveur d'inférence distant n'est configuré (OLLAMA_BASE_URL pointe "
+                                           "sur localhost, inexistant sur Render). Voir docs/INFERENCE_SERVER.md.")
 
     if version is None:
         add("Version", "fail", "Aucune version déclarée : ajoutez une version (taille, RAM, quantification).")
@@ -428,6 +438,80 @@ async def stop(db: Session, actor: User, model: Model, engines) -> None:
     db.commit()
 
 
+# ---------- actions : restart, test ----------
+
+TEST_PROMPT = "Écris en Python une fonction additionner(a, b) qui retourne la somme de a et b. Réponds uniquement par le code."
+
+
+async def restart(db: Session, actor: User, model: Model, engines) -> model_health.HealthReport:
+    """Décharge le modèle de la mémoire puis le redéploie (sonde de santé réelle)."""
+    if S(model.status) == S.AVAILABLE:
+        await stop(db, actor, model, engines)
+    return await deploy(db, actor, model, engines)
+
+
+async def test_inference(db: Session, actor: User, model: Model, engines) -> dict:
+    """Test réel : vrai appel de génération au moteur. Le résultat (succès ou échec) est enregistré, jamais simulé.
+    Ne change pas le statut du modèle : c'est `deploy` qui décide s'il est disponible."""
+    if S(model.status) not in {S.INSTALLED, S.AVAILABLE, S.STOPPED, S.FAILED}:
+        raise ManagerError("Test impossible : le modèle doit être installé.", code="invalid_state")
+    engine = _engine_or_fail(model, engines)
+    tag = engine_model_name(model)
+    result: dict = {"ok": False, "prompt": TEST_PROMPT, "output": None, "latencyMs": None, "promptTokens": None,
+                    "completionTokens": None, "error": None, "at": utcnow().isoformat()}
+    started = time.monotonic()
+    try:
+        out = await engine.chat(tag, [ChatMessage("user", TEST_PROMPT)], GenerationParams(temperature=0, max_tokens=120))
+        result.update(ok=bool(out.content.strip()), output=out.content[:600], promptTokens=out.usage.prompt_tokens,
+                      completionTokens=out.usage.completion_tokens)
+        if not result["ok"]:
+            result["error"] = "Le moteur a répondu avec un texte vide."
+    except EngineError as exc:
+        result["error"] = str(exc)
+    result["latencyMs"] = int((time.monotonic() - started) * 1000)
+    dep = db.scalar(select(ModelDeployment).where(ModelDeployment.model_id == model.id)) or ModelDeployment(
+        model_id=model.id, engine_key=model.engine_key)
+    dep.last_test, dep.last_checked_at = result, utcnow()
+    db.add(dep)
+    audit_service.record(db, "model.test", actor_id=actor.id, target_type="model", target_id=model.slug,
+                         details={"ok": result["ok"], "latencyMs": result["latencyMs"]})
+    db.commit()
+    return result
+
+
+def logs(db: Session, model: Model, limit: int = 50) -> dict:
+    """Journal consultable : événements d'administration du modèle et historique des téléchargements."""
+    events = db.scalars(select(AuditLog).where(AuditLog.target_type == "model", AuditLog.target_id == model.slug)
+                        .order_by(AuditLog.created_at.desc()).limit(limit))
+    jobs = db.scalars(select(DownloadJob).where(DownloadJob.model_id == model.id)
+                      .order_by(DownloadJob.created_at.desc()).limit(10))
+    return {
+        "events": [{"at": e.created_at.isoformat(), "action": e.action, "details": e.details} for e in events],
+        "downloads": [{"status": j.status, "progress": j.progress, "error": j.error,
+                       "startedAt": j.created_at.isoformat(), "finishedAt": j.finished_at.isoformat() if j.finished_at else None}
+                      for j in jobs],
+    }
+
+
+async def resources(model: Model, engines) -> dict:
+    """RAM/VRAM réellement occupées par les modèles chargés (Ollama /api/ps) + ressources de la machine du backend."""
+    prof = hardware.profile()
+    loaded, note = None, None
+    try:
+        engine = _engine_or_fail(model, engines)
+        if hasattr(engine, "running"):
+            loaded = await engine.running()
+        else:
+            note = "Ce moteur ne fournit pas la consommation par modèle."
+    except EngineError as exc:
+        note = str(exc)
+    return {"loadedModels": loaded, "engineNote": note,
+            "backendHost": {"ramTotalGb": prof.ram_total_gb, "ramAvailableGb": prof.ram_available_gb,
+                            "cpuCores": prof.cpu_cores, "gpus": [g.name for g in prof.gpus], "declared": prof.declared},
+            "hostNote": "Ces valeurs décrivent la machine du backend ; la consommation du serveur d'inférence est celle "
+                        "des « modèles chargés » ci-dessus."}
+
+
 # ---------- action : delete ----------
 
 async def delete(db: Session, actor: User, model: Model, engines) -> None:
@@ -472,7 +556,7 @@ def to_managed(db: Session, model: Model) -> ManagedModelOut:
         license=model.license_name or "Non renseignée", category=model.category,
         weights_format=", ".join(formats) or "—", engine=model.engine_key,
         download=DownloadState(status=dl, progress=100 if dl == "completed" else (job.progress if job else 0)),
-        deploy=deploy_state)
+        deploy=deploy_state, is_public=model.is_public, last_test=dep.last_test if dep else None)
 
 
 def list_managed(db: Session) -> list[ManagedModelOut]:

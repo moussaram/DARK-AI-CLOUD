@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy import JSON, BigInteger, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import utcnow
@@ -38,4 +38,5 @@ class ModelDeployment(Base):
     status: Mapped[str] = mapped_column(String(8), default="stopped")
     detail: Mapped[str] = mapped_column(String(300), default="")
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_test: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # dernier test d'inférence réel (jamais de secret)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

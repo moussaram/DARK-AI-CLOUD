@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Search, SearchX } from 'lucide-react';
 import { categoryMeta } from '@/config/site';
 import { useService } from '@/hooks/use-service';
@@ -12,7 +12,7 @@ import { buttonClasses } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/form';
 import { Segmented } from '@/components/ui/segmented';
-import { EmptyState, ErrorState, PageHeader, Skeleton } from '@/components/ui/states';
+import { EmptyState, ErrorState, Notice, PageHeader, Skeleton } from '@/components/ui/states';
 import { CategoryBadge, CategoryIcon } from '@/components/models/category';
 import { ND } from './format';
 
@@ -37,6 +37,16 @@ export function CatalogList({ detailsBase = '/catalog' }: { detailsBase?: string
   const [filter, setFilter] = useState<Filter>('all');
   const [family, setFamily] = useState('all');
   const [query, setQuery] = useState('');
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    if (!loading) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   const families = useMemo(
     () => Array.from(new Set((data ?? []).filter((e) => filter === 'all' || e.category === filter).map((e) => e.family))),
@@ -86,10 +96,19 @@ export function CatalogList({ detailsBase = '/catalog' }: { detailsBase?: string
       </div>
 
       {loading && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-60" />
-          ))}
+        <div aria-busy="true">
+          {slow && (
+            <Notice tone="info" title="Chargement en cours">
+              Le serveur utilise une offre gratuite : il se met en veille après 15 minutes d'inactivité et peut
+              mettre jusqu'à une minute à redémarrer. Le catalogue s'affichera dès sa réponse ; en cas d'échec une
+              erreur explicite sera indiquée.
+            </Notice>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="h-60" />
+            ))}
+          </div>
         </div>
       )}
       {error && <ErrorState message={error} onRetry={reload} />}

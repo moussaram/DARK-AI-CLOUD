@@ -1,15 +1,32 @@
 import { catalogEndpoints } from '@/config/api';
 import type { CatalogEntry, ServiceResult } from '@/types';
-import { act, request } from './api';
+import { ApiError, act, request } from './api';
 
 // Le catalogue lit toujours le backend (données officielles Hugging Face) : aucune fiche de démonstration n'existe,
 // car une fausse caractéristique technique serait trompeuse.
+// L'offre gratuite endort l'API après 15 min d'inactivité : le premier appel peut échouer ou être très long.
+// On réessaie donc quelques fois avant d'afficher une erreur.
+async function withRetry<T>(call: () => Promise<T>, attempts = 3): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return await call();
+    } catch (e) {
+      last = e;
+      const retryable = e instanceof ApiError && (e.status === 0 || e.status >= 502);
+      if (!retryable || i === attempts - 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+    }
+  }
+  throw last;
+}
+
 export async function listCatalog(): Promise<ServiceResult<CatalogEntry[]>> {
-  return { data: await request<CatalogEntry[]>(catalogEndpoints.list), source: 'backend' };
+  return { data: await withRetry(() => request<CatalogEntry[]>(catalogEndpoints.list)), source: 'backend' };
 }
 
 export async function getCatalogEntry(slug: string): Promise<ServiceResult<CatalogEntry>> {
-  return { data: await request<CatalogEntry>(catalogEndpoints.detail(slug)), source: 'backend' };
+  return { data: await withRetry(() => request<CatalogEntry>(catalogEndpoints.detail(slug))), source: 'backend' };
 }
 
 export async function listCatalogAdmin(): Promise<ServiceResult<CatalogEntry[]>> {

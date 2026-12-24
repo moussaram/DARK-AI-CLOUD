@@ -16,8 +16,9 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import AppError
 from app.core.time import utcnow
 from app.data.catalog_seed import SEED
-from app.database.models import CatalogEntry, Model
+from app.database.models import CatalogEntry, Model, PricingRule
 from app.schemas.models import HF_REPO
+from app.services import pricing_service
 from app.services.catalog_datasheet import PERMISSIVE, SCHEMA_VERSION, build_datasheet, make_slug  # noqa: F401
 
 logger = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ def _fetch(client: httpx.Client, repo: str):
     """→ (état, API, README, licence, dépôts quantifiés). 401/403/404 sur l'API : dépôt introuvable ou inaccessible."""
     response = client.get(f"/api/models/{repo}", params={"blobs": "true"})
     if response.status_code in (401, 403, 404):
-        return "not_found", None, None, None, None
+        return f"not_found:{response.status_code}", None, None, None, None
     response.raise_for_status()
     api = response.json()
     readme = _text(client, f"/{repo}/raw/main/README.md")
@@ -113,8 +114,12 @@ def sync_entry(db: Session, entry: CatalogEntry, client: httpx.Client) -> str:
         entry.sync_status, entry.sync_error = "error", f"{type(exc).__name__}"
         db.commit()
         return "error"
-    if state == "not_found":
-        entry.sync_status, entry.sync_error = "not_found", "Dépôt introuvable ou inaccessible sur Hugging Face."
+    if state.startswith("not_found"):
+        code = state.split(":")[1]
+        entry.sync_status = "not_found"
+        entry.sync_error = ("Dépôt introuvable sur Hugging Face (404)." if code == "404" else
+                            f"Accès refusé par Hugging Face (HTTP {code}) : dépôt privé, retiré ou soumis à acceptation. "
+                            "Définissez HF_TOKEN (jeton lecture) pour y accéder.")
     else:
         entry.datasheet = build_datasheet(api, readme, license_text, quantized)
         entry.sync_status, entry.sync_error, entry.synced_at = "synced", None, utcnow()
@@ -162,8 +167,26 @@ def registry_model(db: Session, repo: str) -> Model | None:
     return db.scalar(select(Model).where(Model.source_provider == "huggingface", Model.source_repo == repo))
 
 
-def to_out(db: Session, entry: CatalogEntry, *, admin: bool = False, pricing: dict | None = None) -> dict:
-    model = registry_model(db, entry.repo)
+def render(db: Session, entries: list[CatalogEntry], *, admin: bool = False) -> list[dict]:
+    """Présente des fiches avec 2 requêtes au total (registre + tarifs), quel que soit leur nombre."""
+    repos = [e.repo for e in entries]
+    models = {}
+    rules = {}
+    if repos:
+        models = {m.source_repo: m for m in db.scalars(
+            select(Model).where(Model.source_provider == "huggingface", Model.source_repo.in_(repos)))}
+        if models:
+            rules = {r.model_id: r for r in db.scalars(
+                select(PricingRule).where(PricingRule.model_id.in_([m.id for m in models.values()])))}
+    out = []
+    for entry in entries:
+        model = models.get(entry.repo)
+        price = pricing_service.to_out(rules.get(model.id)) if model else None
+        out.append(_one(entry, model, price.model_dump(by_alias=True, exclude_none=True) if price else None, admin))
+    return out
+
+
+def _one(entry: CatalogEntry, model: Model | None, pricing: dict | None, admin: bool) -> dict:
     d = entry.datasheet or {}
     out = {
         "id": entry.slug, "slug": entry.slug, "category": entry.category, "family": entry.family,

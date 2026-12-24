@@ -69,6 +69,8 @@ export const endpoints = {
     generations: '/api/v1/admin/generations', // absent du backend
     settings: '/api/v1/admin/settings', // absent du backend
     modelManager: '/api/v1/admin/model-manager',
+    modelManagerLogs: (id: string) => `/api/v1/admin/model-manager/${encodeURIComponent(id)}/logs`,
+    modelManagerResources: (id: string) => `/api/v1/admin/model-manager/${encodeURIComponent(id)}/resources`,
     modelManagerAction: (id: string, action: string) =>
       `/api/v1/admin/model-manager/${encodeURIComponent(id)}/${action}`,
   },

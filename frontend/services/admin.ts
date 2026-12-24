@@ -19,6 +19,9 @@ import type {
   AdminUser,
   InfraSnapshot,
   ManagedModel,
+  ManagerActionResult,
+  ModelLogs,
+  ModelResources,
   ManagerAction,
   CleanupResult,
   DeployStatus,
@@ -213,7 +216,14 @@ export const listManagedModels = (): Promise<ServiceResult<ManagedModel[]>> =>
 // Aucun téléchargement ni déploiement n'est lancé depuis le navigateur : le frontend ne fait
 // que demander une action prédéfinie au backend, qui est seul responsable de l'exécuter.
 export const runManagerAction = (id: string, action: ManagerAction) =>
-  act(() => request<void>(endpoints.admin.modelManagerAction(id, action), { method: 'POST' }));
+  act(() => request<ManagerActionResult>(endpoints.admin.modelManagerAction(id, action), { method: 'POST', timeoutMs: 0 }));
+
+export const getModelLogs = (id: string) => act(() => request<ModelLogs>(endpoints.admin.modelManagerLogs(id)));
+export const getModelResources = (id: string) => act(() => request<ModelResources>(endpoints.admin.modelManagerResources(id)));
+
+// Publier / retirer du catalogue public : le backend refuse si la licence ne confirme pas l'usage commercial.
+export const setModelPublished = (id: string, isPublic: boolean) =>
+  act(() => request<void>(`${endpoints.admin.models}/${encodeURIComponent(id)}`, { method: 'PATCH', json: { isPublic } }));
 
 // Enregistrement dans le registre (statut « registered ») : rien n'est téléchargé.
 export const registerManagedModel = (payload: Omit<ManagedModel, 'id' | 'download' | 'deploy'>) =>

@@ -3,7 +3,7 @@ from typing import Literal
 
 from app.schemas.common import CamelModel
 
-ManagerAction = Literal["verify", "download", "cancel", "deploy", "stop", "delete"]
+ManagerAction = Literal["verify", "download", "cancel", "deploy", "stop", "restart", "test", "delete"]
 
 
 class DownloadState(CamelModel):
@@ -24,6 +24,8 @@ class ManagedModelOut(CamelModel):
     engine: str
     download: DownloadState
     deploy: Literal["not_deployed", "deploying", "deployed", "stopped", "error"]
+    is_public: bool = False
+    last_test: dict | None = None  # {ok, prompt, output, latencyMs, promptTokens, completionTokens, at}
 
 
 class CheckOut(CamelModel):

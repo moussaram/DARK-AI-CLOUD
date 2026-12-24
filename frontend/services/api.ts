@@ -31,12 +31,15 @@ export class BackendNotConnectedError extends Error {
 }
 
 interface RequestOptions extends Omit<RequestInit, 'body'> {
+  timeoutMs?: number; // 0 = sans limite
   json?: unknown;
   formData?: FormData;
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { json, formData, headers, ...rest } = options;
+  const { json, formData, headers, timeoutMs: timeoutOption, ...rest } = options;
+  // Délai maximum pour les lectures uniquement (les générations peuvent durer longtemps).
+  const timeoutMs = timeoutOption ?? ((rest.method ?? 'GET').toUpperCase() === 'GET' ? 45_000 : 0);
   const finalHeaders = new Headers(headers);
   let body: BodyInit | undefined;
   if (formData) {
@@ -48,15 +51,25 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   finalHeaders.set('Accept', 'application/json');
 
   let response: Response;
+  const controller = new AbortController();
+  const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...rest,
       headers: finalHeaders,
       body,
       credentials: 'include', // session gérée côté backend (cookie HttpOnly)
+      signal: controller.signal,
     });
   } catch {
-    throw new ApiError('Impossible de joindre le serveur.', 0);
+    throw new ApiError(
+      controller.signal.aborted
+        ? "Le serveur met trop de temps à répondre (il peut être en cours de démarrage sur l'offre gratuite)."
+        : 'Impossible de joindre le serveur (réseau ou autorisation CORS).',
+      0,
+    );
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   if (!response.ok) {

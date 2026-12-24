@@ -201,9 +201,47 @@ export interface ManagedModel {
   engine: string;
   download: { status: DownloadStatus; progress: number };
   deploy: DeployStatus;
+  isPublic?: boolean;
+  lastTest?: ModelTestResult | null;
 }
 
-export type ManagerAction = 'verify' | 'download' | 'cancel' | 'deploy' | 'stop' | 'delete';
+export interface ModelTestResult {
+  ok: boolean;
+  prompt: string;
+  output: string | null;
+  error: string | null;
+  latencyMs: number | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  at: string;
+}
+
+export type ManagerAction = 'verify' | 'download' | 'cancel' | 'deploy' | 'stop' | 'restart' | 'test' | 'delete';
+
+export interface ManagerCheck {
+  name: string;
+  status: 'ok' | 'warning' | 'fail';
+  detail: string;
+}
+
+export interface ManagerActionResult {
+  model: ManagedModel | null;
+  checks?: ManagerCheck[] | null;
+  jobId?: string | null;
+  message: string;
+}
+
+export interface ModelLogs {
+  events: { at: string; action: string; details: Record<string, unknown> }[];
+  downloads: { status: string; progress: number; error: string | null; startedAt: string; finishedAt: string | null }[];
+}
+
+export interface ModelResources {
+  loadedModels: { name: string; sizeBytes: number | null; sizeVramBytes: number | null; expiresAt: string | null }[] | null;
+  engineNote: string | null;
+  backendHost: { ramTotalGb: number | null; ramAvailableGb: number | null; cpuCores: number | null; gpus: string[]; declared: boolean };
+  hostNote: string;
+}
 
 export interface AdminModelRecord {
   id: string;

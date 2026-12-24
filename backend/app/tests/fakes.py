@@ -63,6 +63,9 @@ class FakeEngine(InferenceEngine, ManagedEngine):
         self.pulled.append(model)
         self.installed.append(model)  # le modèle est désormais présent sur le moteur
 
+    async def running(self):
+        return [{"name": n, "sizeBytes": 2_000_000_000, "sizeVramBytes": 0, "expiresAt": None} for n in self.installed]
+
     async def unload(self, model):
         self.unloaded.append(model)
 
