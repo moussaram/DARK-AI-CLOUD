@@ -49,7 +49,8 @@ export const adminNav: NavItem[] = [
   { label: 'API Usage', href: '/admin/usage', icon: Activity },
   { label: 'Transactions', href: '/admin/transactions', icon: CreditCard },
   { label: 'Pricing', href: '/admin/pricing', icon: Tags },
-  { label: 'Infrastructure', href: '/admin/infrastructure', icon: Server },
+  { label: 'Infrastructure', href: '/admin/infrastructure', icon: Server, exact: true },
+  { label: "Serveurs d'inférence", href: '/admin/infrastructure/providers', icon: Cpu },
   { label: 'Generations', href: '/admin/generations', icon: Cpu },
   { label: 'Settings', href: '/admin/settings', icon: Gauge },
 ];

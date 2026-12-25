@@ -22,6 +22,12 @@ class EngineModelNotFoundError(EngineError):
     status_code = 503
 
 
+class ProviderQuotaExceededError(EngineUnavailableError):
+    """Le quota gratuit du fournisseur est épuisé : on suspend ses appels au lieu de les répéter."""
+
+    code = "provider_quota_exhausted"
+
+
 class EngineNotIntegratedError(EngineError):
     code = "engine_not_integrated"
     status_code = 501

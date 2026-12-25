@@ -409,3 +409,62 @@ export interface CatalogEntry {
   syncError?: string | null;
   syncedAt?: string | null;
 }
+
+// ---------- Fournisseurs d'inférence (admin) ----------
+export interface ProviderKind {
+  key: string;
+  name: string;
+  routable: boolean;
+  categories: string[];
+  streaming: boolean;
+  freeLimits: string;
+  notes: string;
+}
+
+export interface ProviderHardware {
+  hardwareType: string | null;
+  gpu: string | null;
+  vramGb: number | null;
+  ramGb: number | null;
+  timeLimitS: number | null;
+}
+
+export interface InferenceProvider {
+  slug: string;
+  name: string;
+  kind: string;
+  kindName: string;
+  routable: boolean;
+  baseUrl: string | null;
+  secretEnv: string | null;
+  secretConfigured: boolean | null;
+  config: Record<string, unknown>;
+  hardware: ProviderHardware;
+  resources: Record<string, unknown>;
+  quotaRemaining: null;
+  freeLimits: string;
+  streaming: boolean;
+  enabled: boolean;
+  status: 'unknown' | 'online' | 'offline' | 'error' | 'quota_exhausted' | 'manual';
+  lastCheckedAt: string | null;
+  lastError: string | null;
+  errors: { at: string; message: string }[];
+  suspendedUntil: string | null;
+  models: { modelSlug: string; remoteName: string | null; priority: number }[];
+}
+
+export interface ProviderCreatePayload {
+  slug: string;
+  name: string;
+  kind: string;
+  baseUrl?: string;
+  secretEnv?: string;
+  config?: Record<string, unknown>;
+  hardware?: Record<string, unknown>;
+}
+
+export interface ProviderTestResult {
+  status: string;
+  detail: string;
+  provider: InferenceProvider;
+}

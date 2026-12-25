@@ -89,3 +89,14 @@ export const catalogEndpoints = {
   adminAdd: '/api/v1/admin/catalog/entries',
   adminRegister: (slug: string) => `/api/v1/admin/catalog/${encodeURIComponent(slug)}/register`,
 };
+
+// Fournisseurs d'inférence (admin).
+export const providerEndpoints = {
+  list: '/api/v1/admin/providers',
+  kinds: '/api/v1/admin/providers/kinds',
+  one: (slug: string) => `/api/v1/admin/providers/${encodeURIComponent(slug)}`,
+  test: (slug: string) => `/api/v1/admin/providers/${encodeURIComponent(slug)}/test`,
+  models: (slug: string) => `/api/v1/admin/providers/${encodeURIComponent(slug)}/models`,
+  model: (slug: string, model: string) =>
+    `/api/v1/admin/providers/${encodeURIComponent(slug)}/models/${encodeURIComponent(model)}`,
+};
