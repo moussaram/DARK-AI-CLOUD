@@ -122,14 +122,17 @@ async def _space_runtime(p: InferenceProvider) -> dict:
     return {"spaceStage": data.get("stage"), "spaceHardware": (data.get("hardware") or {}).get("current")}
 
 
+def is_usable(p: InferenceProvider, now) -> bool:
+    return bool(p.enabled and rules.KINDS[p.kind].routable and p.last_status == "online"
+                and not (p.suspended_until and p.suspended_until > now))
+
+
 def usable_providers(db: Session, model: Model) -> tuple[bool, list[tuple[InferenceProvider, ProviderModel]]]:
     """(le modèle a-t-il des associations, fournisseurs utilisables triés par priorité)."""
     rows = db.execute(select(InferenceProvider, ProviderModel).join(ProviderModel, ProviderModel.provider_id == InferenceProvider.id)
                       .where(ProviderModel.model_id == model.id).order_by(ProviderModel.priority)).all()
     now = utcnow()
-    ok = [(p, pm) for p, pm in rows
-          if p.enabled and rules.KINDS[p.kind].routable and p.last_status == "online"
-          and not (p.suspended_until and p.suspended_until > now)]
+    ok = [(p, pm) for p, pm in rows if is_usable(p, now)]
     return bool(rows), ok
 
 

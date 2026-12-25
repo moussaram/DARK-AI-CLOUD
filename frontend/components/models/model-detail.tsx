@@ -16,7 +16,7 @@ import { CategoryBadge, CategoryIcon, StatusBadge } from './category';
 export function ModelDetail({
   id,
   backHref,
-  testBase = '/dashboard/playground',
+  testBase = '/dashboard/lab',
 }: {
   id: string;
   backHref: string;

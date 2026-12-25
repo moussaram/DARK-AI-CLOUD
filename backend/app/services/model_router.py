@@ -17,6 +17,7 @@ class ResolvedModel:
     model: Model
     engine: InferenceEngine
     engine_model: str
+    provider_slug: str | None = None  # None : moteur par défaut du backend
 
 
 def engine_model_name(model: Model) -> str:
@@ -40,4 +41,5 @@ def resolve(db: Session, slug: str, categories: set[str], engine_factory: Callab
         return ResolvedModel(model=model, engine=engine_factory(model.engine_key), engine_model=engine_model_name(model))
     provider, link = chosen
     engine = provider_service.TrackedEngine((provider_builder or provider_service.build_engine)(provider), provider.slug)
-    return ResolvedModel(model=model, engine=engine, engine_model=link.remote_name or engine_model_name(model))
+    return ResolvedModel(model=model, engine=engine, engine_model=link.remote_name or engine_model_name(model),
+                         provider_slug=provider.slug)

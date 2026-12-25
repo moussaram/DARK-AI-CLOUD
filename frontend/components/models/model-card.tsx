@@ -10,7 +10,7 @@ import { CategoryBadge, CategoryIcon, StatusBadge } from './category';
 export function ModelCard({
   model,
   detailsBase,
-  testBase = '/dashboard/playground',
+  testBase = '/dashboard/lab',
 }: {
   model: AIModel;
   detailsBase: string;

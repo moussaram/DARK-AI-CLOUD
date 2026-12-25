@@ -90,6 +90,13 @@ function Sheet({ entry }: { entry: CatalogEntry }) {
             {d.gated && <Badge tone="amber">Accès soumis à acceptation</Badge>}
           </div>
         </div>
+        {entry.registryModelId ? (
+          <Link href={`/dashboard/lab?model=${encodeURIComponent(entry.registryModelId)}`} className={buttonClasses('primary', 'sm')}>
+            Tester ce modèle
+          </Link>
+        ) : (
+          <span className="text-xs text-slate-500">Non enregistré dans le registre : pas encore testable.</span>
+        )}
         {d.repoUrl && (
           <a href={d.repoUrl} target="_blank" rel="noreferrer noopener" className={buttonClasses('secondary', 'sm')}>
             Source officielle <ExternalLink className="ml-1.5 h-3.5 w-3.5" aria-hidden />

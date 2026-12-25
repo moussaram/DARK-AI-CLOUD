@@ -100,3 +100,16 @@ export const providerEndpoints = {
   model: (slug: string, model: string) =>
     `/api/v1/admin/providers/${encodeURIComponent(slug)}/models/${encodeURIComponent(model)}`,
 };
+
+// Laboratoire de test (session) et diagnostics (admin).
+export const labEndpoints = {
+  models: '/api/v1/lab/models',
+  conversations: '/api/v1/lab/conversations',
+  conversation: (id: string) => `/api/v1/lab/conversations/${encodeURIComponent(id)}`,
+  messages: (id: string) => `/api/v1/lab/conversations/${encodeURIComponent(id)}/messages`,
+  history: '/api/v1/lab/history',
+  diagnostics: '/api/v1/admin/lab/diagnostics',
+  testModel: (slug: string) => `/api/v1/admin/lab/models/${encodeURIComponent(slug)}/test`,
+  testAll: '/api/v1/admin/lab/test-all',
+  testAllStatus: '/api/v1/admin/lab/test-all/status',
+};

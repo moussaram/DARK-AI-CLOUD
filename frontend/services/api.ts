@@ -23,6 +23,13 @@ export function unavailable(message: string): never {
 }
 
 // Levée par toute action (création, paiement, génération…) tant que le backend n'est pas connecté.
+export class RequestAbortedError extends Error {
+  constructor() {
+    super('Attente interrompue. Le serveur peut terminer la génération et la facturer.');
+    this.name = 'RequestAbortedError';
+  }
+}
+
 export class BackendNotConnectedError extends Error {
   constructor(message = "Le backend n'est pas encore connecté : aucune action n'a été effectuée.") {
     super(message);
@@ -37,7 +44,7 @@ interface RequestOptions extends Omit<RequestInit, 'body'> {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { json, formData, headers, timeoutMs: timeoutOption, ...rest } = options;
+  const { json, formData, headers, timeoutMs: timeoutOption, signal: externalSignal, ...rest } = options;
   // Délai maximum pour les lectures uniquement (les générations peuvent durer longtemps).
   const timeoutMs = timeoutOption ?? ((rest.method ?? 'GET').toUpperCase() === 'GET' ? 45_000 : 0);
   const finalHeaders = new Headers(headers);
@@ -52,6 +59,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   let response: Response;
   const controller = new AbortController();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
   const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -62,6 +73,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       signal: controller.signal,
     });
   } catch {
+    if (externalSignal?.aborted) throw new RequestAbortedError();
     throw new ApiError(
       controller.signal.aborted
         ? "Le serveur met trop de temps à répondre (il peut être en cours de démarrage sur l'offre gratuite)."

@@ -468,3 +468,98 @@ export interface ProviderTestResult {
   detail: string;
   provider: InferenceProvider;
 }
+
+// ---------- Laboratoire (données toujours issues du backend, jamais de démonstration) ----------
+export interface LabTask {
+  key: string;
+  label: string;
+  needsLanguage: boolean;
+}
+
+export interface LabModel {
+  id: string;
+  name: string;
+  category: ModelCategory;
+  description: string;
+  capabilities: string[];
+  status: string;
+  usable: boolean;
+  unavailableReason: string | null;
+  provider: { slug: string | null; name: string; kind: string } | null;
+  tasks: LabTask[];
+  pricing: ModelPricing | null;
+  lastTestOk: boolean | null;
+  lastTestAt: string | null;
+}
+
+export interface LabConversation {
+  id: string;
+  title: string;
+  model: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LabMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  task: string;
+  model: string | null;
+  provider: string | null;
+  status: 'ok' | 'error';
+  durationMs: number | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  usageEstimated: boolean;
+  costMicro: number | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export interface LabConversationDetail extends LabConversation {
+  messages: LabMessage[];
+}
+
+export interface LabSendPayload {
+  content: string;
+  model?: string;
+  task: string;
+  language?: string;
+  temperature: number;
+  maxTokens?: number;
+}
+
+export interface LabModelTest {
+  model: string;
+  category: string;
+  provider: string | null;
+  task: string;
+  ok: boolean;
+  durationMs: number | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  outputExcerpt: string | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export interface LabDiagnostic {
+  model: string;
+  name: string;
+  category: string;
+  status: string;
+  providers: string[];
+  functional: boolean;
+  misconfigured: boolean;
+  issues: string[];
+  lastTest: LabModelTest | null;
+}
+
+export interface LabTestAllStatus {
+  running: boolean;
+  done: number;
+  total: number;
+}
