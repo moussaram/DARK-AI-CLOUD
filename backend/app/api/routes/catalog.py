@@ -20,7 +20,7 @@ def list_catalog(response: Response,
     if category:
         q = q.where(CatalogEntry.category == category)
     response.headers["Cache-Control"] = CACHE
-    return svc.render(db, list(db.scalars(q)))
+    return svc.render(db, list(db.scalars(q)), summary=True)  # liste allégée : la fiche complète est dans le détail
 
 
 @router.get("/{slug}")

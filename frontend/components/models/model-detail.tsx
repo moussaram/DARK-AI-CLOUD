@@ -5,7 +5,7 @@ import { ArrowLeft, CheckCircle2, FlaskConical } from 'lucide-react';
 import { formatPricingSummary } from '@/config/pricing';
 import { useService } from '@/hooks/use-service';
 import { snippetsForModel } from '@/lib/code-examples';
-import { getModel, getModelPricing } from '@/services/models';
+import { getModel, getModelLive, getModelPricing } from '@/services/models';
 import { buttonClasses } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -17,12 +17,14 @@ export function ModelDetail({
   id,
   backHref,
   testBase = '/dashboard/lab',
+  live = false,
 }: {
   id: string;
   backHref: string;
   testBase?: string;
+  live?: boolean;
 }) {
-  const { data: model, source, loading, error, reload } = useService(() => getModel(id), id);
+  const { data: model, source, loading, error, reload } = useService(() => (live ? getModelLive(id) : getModel(id)), `${live ? 'live:' : ''}${id}`);
 
   const back = (
     <Link href={backHref} className="mb-6 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white">

@@ -19,7 +19,8 @@ from app.data.catalog_seed import SEED
 from app.database.models import CatalogEntry, Model, PricingRule
 from app.schemas.models import HF_REPO
 from app.services import pricing_service
-from app.services.catalog_datasheet import PERMISSIVE, SCHEMA_VERSION, build_datasheet, make_slug  # noqa: F401
+from app.services.catalog_datasheet import (PERMISSIVE, SCHEMA_VERSION, build_datasheet, make_slug,  # noqa: F401
+                                             summarize_datasheet)
 
 logger = logging.getLogger(__name__)
 STATUS_FR = {"registered": "Enregistré", "verifying": "Vérification", "downloading": "Téléchargement en cours",
@@ -167,7 +168,7 @@ def registry_model(db: Session, repo: str) -> Model | None:
     return db.scalar(select(Model).where(Model.source_provider == "huggingface", Model.source_repo == repo))
 
 
-def render(db: Session, entries: list[CatalogEntry], *, admin: bool = False) -> list[dict]:
+def render(db: Session, entries: list[CatalogEntry], *, admin: bool = False, summary: bool = False) -> list[dict]:
     """Présente des fiches avec 2 requêtes au total (registre + tarifs), quel que soit leur nombre."""
     repos = [e.repo for e in entries]
     models = {}
@@ -182,16 +183,16 @@ def render(db: Session, entries: list[CatalogEntry], *, admin: bool = False) -> 
     for entry in entries:
         model = models.get(entry.repo)
         price = pricing_service.to_out(rules.get(model.id)) if model else None
-        out.append(_one(entry, model, price.model_dump(by_alias=True, exclude_none=True) if price else None, admin))
+        out.append(_one(entry, model, price.model_dump(by_alias=True, exclude_none=True) if price else None, admin, summary))
     return out
 
 
-def _one(entry: CatalogEntry, model: Model | None, pricing: dict | None, admin: bool) -> dict:
+def _one(entry: CatalogEntry, model: Model | None, pricing: dict | None, admin: bool, summary: bool = False) -> dict:
     d = entry.datasheet or {}
     out = {
         "id": entry.slug, "slug": entry.slug, "category": entry.category, "family": entry.family,
         "name": d.get("officialName") or entry.repo.split("/", 1)[1], "repo": entry.repo,
-        "datasheet": d,
+        "datasheet": summarize_datasheet(d) if summary else d,
         "installationStatus": STATUS_FR.get(model.status, model.status) if model else "Non installé",
         "deploymentStatus": "Déployé et disponible" if model and model.status == "available" else "Non déployé",
         "registryModelId": model.slug if model else None,

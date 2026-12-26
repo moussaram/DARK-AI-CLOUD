@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Search, SearchX } from 'lucide-react';
 import { categoryMeta } from '@/config/site';
-import { useService } from '@/hooks/use-service';
-import { listCatalog } from '@/services/catalog';
+import { useCatalogList } from '@/hooks/use-catalog-list';
 import type { CatalogEntry, ModelCategory } from '@/types';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { buttonClasses } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/form';
@@ -33,20 +33,11 @@ function shortDescription(entry: CatalogEntry): string {
 }
 
 export function CatalogList({ detailsBase = '/catalog' }: { detailsBase?: string }) {
-  const { data, source, loading, error, reload } = useService(listCatalog, 'catalog');
+  const { data, cachedAt, phase, busy, error, elapsed, reload } = useCatalogList();
   const [filter, setFilter] = useState<Filter>('all');
   const [family, setFamily] = useState('all');
   const [query, setQuery] = useState('');
-  const [slow, setSlow] = useState(false);
-
-  useEffect(() => {
-    if (!loading) {
-      setSlow(false);
-      return;
-    }
-    const timer = setTimeout(() => setSlow(true), 5000);
-    return () => clearTimeout(timer);
-  }, [loading]);
+  const hasData = data !== null;
 
   const families = useMemo(
     () => Array.from(new Set((data ?? []).filter((e) => filter === 'all' || e.category === filter).map((e) => e.family))),
@@ -66,7 +57,7 @@ export function CatalogList({ detailsBase = '/catalog' }: { detailsBase?: string
       <PageHeader
         title="Catalogue des modèles"
         description="Une fiche technique pour chaque version de modèle, issue des métadonnées officielles Hugging Face. Toute valeur non publiée est indiquée « Information non documentée »."
-        source={source}
+        source={hasData && !cachedAt ? 'backend' : null}
       />
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <Segmented
@@ -95,15 +86,20 @@ export function CatalogList({ detailsBase = '/catalog' }: { detailsBase?: string
         </div>
       </div>
 
-      {loading && (
+      {cachedAt && (
+        <Notice tone="info" title="Dernière liste enregistrée">
+          Affichage de la liste reçue du serveur le {new Date(cachedAt).toLocaleString('fr-FR')}.{' '}
+          {busy ? 'Actualisation en cours…' : 'L’actualisation a échoué (voir ci-dessous).'}
+        </Notice>
+      )}
+      {busy && !hasData && (
         <div aria-busy="true">
-          {slow && (
-            <Notice tone="info" title="Chargement en cours">
-              Le serveur utilise une offre gratuite : il se met en veille après 15 minutes d'inactivité et peut
-              mettre jusqu'à une minute à redémarrer. Le catalogue s'affichera dès sa réponse ; en cas d'échec une
-              erreur explicite sera indiquée.
-            </Notice>
-          )}
+          <Notice tone="info" title={phase === 'loading' ? 'Chargement du catalogue…' : 'Connexion au serveur…'}>
+            {phase === 'loading'
+              ? 'Le serveur répond ; réception de la liste des modèles.'
+              : 'Le serveur utilise une offre gratuite : après 15 minutes d’inactivité il se met en veille et son réveil peut durer 1 à 2 minutes.'}
+            {elapsed >= 3 && ` (${elapsed} s)`}
+          </Notice>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }, (_, i) => (
               <Skeleton key={i} className="h-60" />
@@ -111,12 +107,21 @@ export function CatalogList({ detailsBase = '/catalog' }: { detailsBase?: string
           </div>
         </div>
       )}
-      {error && <ErrorState message={error} onRetry={reload} />}
-      {!loading && !error && visible.length === 0 && (
-        <EmptyState icon={SearchX} title="Aucune fiche disponible"
-          description="Les fiches apparaissent après leur synchronisation avec Hugging Face. Modifiez la recherche ou réessayez dans quelques minutes." />
+      {error && (
+        <div className="mb-4">
+          <ErrorState message={error} onRetry={reload} />
+        </div>
       )}
-      {!loading && !error && visible.length > 0 && (
+      {!busy && hasData && visible.length === 0 &&
+        ((data?.length ?? 0) === 0 ? (
+          <EmptyState icon={SearchX} title="Le catalogue est vide"
+            description="Le serveur a répondu mais aucune fiche n'est encore synchronisée avec Hugging Face. Elles apparaissent après la synchronisation (quelques minutes après le démarrage du serveur)."
+            action={<Button variant="secondary" onClick={reload}>Actualiser</Button>} />
+        ) : (
+          <EmptyState icon={SearchX} title="Aucune version ne correspond"
+            description="Modifiez la recherche, la famille ou la catégorie." />
+        ))}
+      {hasData && visible.length > 0 && (
         <>
           <p className="mb-3 text-sm text-slate-500">{visible.length} version(s)</p>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

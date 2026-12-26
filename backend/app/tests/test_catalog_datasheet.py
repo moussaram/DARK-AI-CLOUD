@@ -92,3 +92,14 @@ def test_license_excerpts_are_verbatim_sentences():
     d = build_datasheet(API, None, text, ["Acme/Model-7B-Instruct-GGUF"])
     assert d["licenseExcerpts"] == ["You may not use the Materials commercially if monthly active users exceed 700 million."]
     assert d["officialQuantizedRepos"] == ["Acme/Model-7B-Instruct-GGUF"] and d["schemaVersion"] == 2
+
+
+def test_summary_is_small_and_only_reuses_existing_fields():
+    from app.services.catalog_datasheet import summarize_datasheet
+
+    full = {"officialName": "Qwen2.5-Coder-7B", "description": "x" * 5000, "license": {"name": "apache-2.0"}, "files": [1] * 500}
+    s = summarize_datasheet(full)
+    assert set(s) == {"officialName", "description", "summary"} and s["summary"] is True
+    assert len(s["description"]) <= 401 and s["description"].endswith("…")
+    assert summarize_datasheet(None) == {"officialName": None, "description": None, "summary": True}
+    assert summarize_datasheet({"description": "court"})["description"] == "court"

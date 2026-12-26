@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api.routes import lab as lab_routes
 from app.api.routes import account, auth, catalog, chat, health, keys, media, models, playground, wallet
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
         openapi_url=None if settings.is_production else "/openapi.json",
     )
 
+    app.add_middleware(GZipMiddleware, minimum_size=1000)  # JSON du catalogue : très compressible, crucial sur mobile
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

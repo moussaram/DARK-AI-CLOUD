@@ -7,7 +7,7 @@ export default async function PublicModelDetailPage({ params }: { params: Promis
   const { id } = await params;
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <ModelDetail id={id} backHref="/models" />
+      <ModelDetail id={id} backHref="/models" live />
     </div>
   );
 }

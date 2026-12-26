@@ -119,3 +119,16 @@ def build_datasheet(api: dict, readme: str | None, license_text: str | None = No
     }
 
 
+
+
+SUMMARY_DESCRIPTION_CHARS = 400
+
+
+def summarize_datasheet(d: dict | None) -> dict:
+    """Version allégée pour la LISTE du catalogue (la fiche complète n'est envoyée que par le détail).
+    Elle ne contient que des champs déjà présents dans la fiche : rien n'est ajouté ni interprété."""
+    d = d or {}
+    text = d.get("description")
+    if isinstance(text, str) and len(text) > SUMMARY_DESCRIPTION_CHARS:
+        text = text[:SUMMARY_DESCRIPTION_CHARS].rstrip() + "…"
+    return {"officialName": d.get("officialName"), "description": text, "summary": True}

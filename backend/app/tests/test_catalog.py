@@ -79,3 +79,17 @@ def test_list_uses_constant_number_of_queries(client, db_factory):
     event.listen(engine, "before_cursor_execute", lambda *a: statements.append(a[2]))
     assert client.get("/api/v1/catalog").status_code == 200
     assert len(statements) <= 4, statements  # pas de requête par fiche (N+1)
+
+
+def test_list_is_summarized_but_detail_is_complete(client, db):
+    """La liste (envoyée à chaque visite, y compris sur mobile) est allégée ; la fiche complète n'est dans le détail."""
+    from app.database.models import CatalogEntry
+
+    long = "d" * 3000
+    db.add(CatalogEntry(slug="qwen-x", repo="Qwen/X", category="code", family="Qwen Coder", sync_status="synced",
+                        datasheet={"officialName": "X", "description": long, "license": {"name": "apache-2.0"}}))
+    db.commit()
+    listed = client.get("/api/v1/catalog").json()[0]["datasheet"]
+    assert listed["summary"] is True and "license" not in listed and len(listed["description"]) < 500
+    detail = client.get("/api/v1/catalog/qwen-x").json()["datasheet"]
+    assert detail["license"] == {"name": "apache-2.0"} and detail["description"] == long

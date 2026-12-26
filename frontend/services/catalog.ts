@@ -1,6 +1,6 @@
 import { catalogEndpoints } from '@/config/api';
 import type { CatalogEntry, ServiceResult } from '@/types';
-import { ApiError, act, request } from './api';
+import { ApiError, act, ensureAwake, request } from './api';
 
 // Le catalogue lit toujours le backend (données officielles Hugging Face) : aucune fiche de démonstration n'existe,
 // car une fausse caractéristique technique serait trompeuse.
@@ -22,11 +22,13 @@ async function withRetry<T>(call: () => Promise<T>, attempts = 3): Promise<T> {
 }
 
 export async function listCatalog(): Promise<ServiceResult<CatalogEntry[]>> {
-  return { data: await withRetry(() => request<CatalogEntry[]>(catalogEndpoints.list)), source: 'backend' };
+  await ensureAwake();
+  return { data: await withRetry(() => request<CatalogEntry[]>(catalogEndpoints.list, { timeoutMs: 60_000 })), source: 'backend' };
 }
 
 export async function getCatalogEntry(slug: string): Promise<ServiceResult<CatalogEntry>> {
-  return { data: await withRetry(() => request<CatalogEntry>(catalogEndpoints.detail(slug))), source: 'backend' };
+  await ensureAwake();
+  return { data: await withRetry(() => request<CatalogEntry>(catalogEndpoints.detail(slug), { timeoutMs: 60_000 })), source: 'backend' };
 }
 
 export async function listCatalogAdmin(): Promise<ServiceResult<CatalogEntry[]>> {

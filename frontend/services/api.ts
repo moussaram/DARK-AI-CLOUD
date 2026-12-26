@@ -126,3 +126,31 @@ export function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return 'Une erreur inattendue est survenue.';
 }
+
+export interface WakeInfo {
+  asleep: boolean; // le premier contrôle a échoué : l'API gratuite sortait de veille
+  waitedMs: number;
+}
+
+// L'offre gratuite endort l'API après 15 min d'inactivité ; le réveil peut prendre 1 à 2 minutes.
+// On interroge /health (réponse minuscule) jusqu'à ce que l'API réponde, au lieu de lancer de grosses requêtes qui expirent.
+// Au plus ~2,5 min ; échoue ensuite avec un message explicite (jamais de données inventées).
+export async function ensureAwake(signal?: AbortSignal, onAttempt?: (attempt: number) => void): Promise<WakeInfo> {
+  const started = Date.now();
+  const attempts = 8;
+  for (let i = 1; i <= attempts; i += 1) {
+    onAttempt?.(i);
+    try {
+      await request('/health', { timeoutMs: 15_000, signal });
+      return { asleep: i > 1 || Date.now() - started > 4000, waitedMs: Date.now() - started };
+    } catch (e) {
+      if (e instanceof RequestAbortedError) throw e;
+      if (i === attempts) break;
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+  }
+  throw new ApiError(
+    `Le serveur ne répond pas après ${Math.round((Date.now() - started) / 1000)} s. Il est peut-être en panne ou votre connexion est coupée.`,
+    0,
+  );
+}

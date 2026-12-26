@@ -4,11 +4,12 @@ import { useMemo, useState } from 'react';
 import { Search, SearchX } from 'lucide-react';
 import { categoryMeta } from '@/config/site';
 import { useService } from '@/hooks/use-service';
-import { listModels } from '@/services/models';
+import Link from 'next/link';
+import { listModels, listModelsLive } from '@/services/models';
 import type { ModelCategory } from '@/types';
 import { Input } from '@/components/ui/form';
 import { Segmented } from '@/components/ui/segmented';
-import { EmptyState, ErrorState, PageHeader, Skeleton } from '@/components/ui/states';
+import { EmptyState, ErrorState, Notice, PageHeader, Skeleton } from '@/components/ui/states';
 import { ModelCard } from './model-card';
 
 type Filter = 'all' | ModelCategory;
@@ -31,14 +32,16 @@ export function ModelCatalog({
   initialCategory,
   title = 'Modèles IA',
   description = 'Explorez les modèles du catalogue DARK AI CLOUD par catégorie.',
+  live = false,
 }: {
   detailsBase: string;
   testBase?: string;
   initialCategory?: string;
   title?: string;
   description?: string;
+  live?: boolean;
 }) {
-  const { data, source, loading, error, reload } = useService(listModels, 'models');
+  const { data, source, loading, error, reload } = useService(live ? listModelsLive : listModels, live ? 'models-live' : 'models');
   const [filter, setFilter] = useState<Filter>(isFilter(initialCategory) ? initialCategory : 'all');
   const [query, setQuery] = useState('');
 
@@ -70,20 +73,34 @@ export function ModelCatalog({
       </div>
 
       {loading && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-72" />
-          ))}
+        <div aria-busy="true">
+          <Notice tone="info" title="Connexion au serveur…">
+            Le serveur utilise une offre gratuite : après 15 minutes d&apos;inactivité il se met en veille et son réveil peut durer
+            1 à 2 minutes. Les modèles s&apos;afficheront dès sa réponse ; en cas d&apos;échec, une erreur explicite sera indiquée.
+          </Notice>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="h-72" />
+            ))}
+          </div>
         </div>
       )}
       {error && <ErrorState message={error} onRetry={reload} />}
-      {!loading && !error && visible.length === 0 && (
-        <EmptyState
-          icon={SearchX}
-          title="Aucun modèle trouvé"
-          description="Modifiez votre recherche ou choisissez une autre catégorie."
-        />
-      )}
+      {!loading && !error && visible.length === 0 &&
+        ((data?.length ?? 0) === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title="Aucun modèle publié pour le moment"
+            description="Le registre est vide : un modèle apparaît ici une fois installé, déployé et publié. Les fiches techniques des modèles officiels sont consultables dans le catalogue."
+            action={<Link href="/catalog" className="text-sm font-medium text-blue-400 hover:underline">Voir le catalogue des fiches techniques</Link>}
+          />
+        ) : (
+          <EmptyState
+            icon={SearchX}
+            title="Aucun modèle trouvé"
+            description="Modifiez votre recherche ou choisissez une autre catégorie."
+          />
+        ))}
       {!loading && !error && visible.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((model) => (
